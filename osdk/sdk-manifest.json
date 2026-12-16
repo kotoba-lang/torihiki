@@ -1,0 +1,98 @@
+{
+  "ontologyRid": "ri.ontology.main.ontology.kotoba-lang-torihiki-v1",
+  "ontologyApiName": "kotobaLangTorihiki",
+  "ontologySha256": "37cec5edabcf8d7d80c1d8320bf3082067a33caeef6fb2bbb08a5e2608597eb9",
+  "ontologyMetadataSha256": "81db6731f04222b9628cb254e6517da3692d36a223a9e7b3809f38e8e39d0b4f",
+  "sdkTreeSha256": "95ea9f6843b6b2d609d1a1c2c79570355425d8aa67e6d85e1b3b0d6ce9205606",
+  "fileCount": 22,
+  "files": [
+    {
+      "path": "sdk/OntologyMetadata.ts",
+      "sha256": "7d10ba7e81bcbb60e680d20d47b07e7dc45dc13bc6a9655a9b843ddfccf57c71"
+    },
+    {
+      "path": "sdk/index.ts",
+      "sha256": "78fa0cd19fe6541f3e53b229f58ff7e07b4f9ada824760ff47afc8cf73d915c4"
+    },
+    {
+      "path": "sdk/ontology/actions.ts",
+      "sha256": "613c03026c9245b3a0e040a4750ba04898d510341c0cc3d7dd72d6b4a1b74872"
+    },
+    {
+      "path": "sdk/ontology/actions/activateDecentralizationMilestone.ts",
+      "sha256": "7f2abe1a8d7461432eb7645c6192ab65c3c5dc700f3b7b905bab9a36f8592534"
+    },
+    {
+      "path": "sdk/ontology/actions/cancelOrder.ts",
+      "sha256": "4c4e3d26b21e44a66438d7c01acf32201cc94a4518961fa4c3beff1fae43f274"
+    },
+    {
+      "path": "sdk/ontology/actions/evaluateFalsificationGate.ts",
+      "sha256": "fe5751fbe2d9d842586e200fe638cdb50dc108113c45dd75e1d9776e662565eb"
+    },
+    {
+      "path": "sdk/ontology/actions/runMaturitySnapshot.ts",
+      "sha256": "2780f34194552f0b6866a1c9d0eac9ed663e34a232d100c7b4bf1fcc0c4737fb"
+    },
+    {
+      "path": "sdk/ontology/actions/settleBridge.ts",
+      "sha256": "bebd0a91cf9e5f807dbb24073b57e0c9ab8db335105bf230d1228124ca46f56c"
+    },
+    {
+      "path": "sdk/ontology/actions/submitOrder.ts",
+      "sha256": "cdd1be6a2f870cc746f0d8abea1dfa037b2221d03e0c453622a4116633a840ae"
+    },
+    {
+      "path": "sdk/ontology/agents.ts",
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    },
+    {
+      "path": "sdk/ontology/interfaces.ts",
+      "sha256": "880015bae18831f601d8d4b2bac91a534e2cc2b1b79c6e75658dbf90cf86e3b5"
+    },
+    {
+      "path": "sdk/ontology/interfaces/DomainGovernedArtifact.ts",
+      "sha256": "ac53fde8353c9801d02af7d3d3bfeb11ad11ae20d715e847a3bde7fb8a24ea8b"
+    },
+    {
+      "path": "sdk/ontology/objects.ts",
+      "sha256": "591f80eafc80378dbde953d2d8574b1483e201446d31a536697044af0c100ccd"
+    },
+    {
+      "path": "sdk/ontology/objects/BridgeSettlement.ts",
+      "sha256": "22401417dce1e9ae8d14d95c6632bd3cbbab7a0f5d4c00bbc62de58e08f3084d"
+    },
+    {
+      "path": "sdk/ontology/objects/CollateralAccount.ts",
+      "sha256": "2acffbc913e0785299fc18dfc5d4153e6da7694def4b008af0dd4438eb282ab1"
+    },
+    {
+      "path": "sdk/ontology/objects/DecentralizationFlag.ts",
+      "sha256": "0a0c8212ef491299a204ef264373b2e639234eabd10aee72048b20c88f17c252"
+    },
+    {
+      "path": "sdk/ontology/objects/FalsificationGate.ts",
+      "sha256": "1f0c60c9381846851d32bee91946c22ebe107ab3a300312340dd626de851ccd0"
+    },
+    {
+      "path": "sdk/ontology/objects/MaturitySnapshot.ts",
+      "sha256": "1b28c9cfe870a1cf518d7077b592ea859f87b963423518e1bc7cd55574dc1d58"
+    },
+    {
+      "path": "sdk/ontology/objects/OrderRecord.ts",
+      "sha256": "67ff4f94c76348ae9ae4184196139c54ba1abcd557cdcba02bd0d2ccfe0aca53"
+    },
+    {
+      "path": "sdk/ontology/objects/RepositoryAnchor.ts",
+      "sha256": "eed37ba2813a51c4ffb7e82f7d14bde87bc49a5d570465398171171a235f5718"
+    },
+    {
+      "path": "sdk/ontology/objects/SekaiShushuDomain.ts",
+      "sha256": "acf05a340ea21ea318ca54674d45c9907bdedbd1f243bdc87650d34b28a776b1"
+    },
+    {
+      "path": "sdk/ontology/queries.ts",
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    }
+  ]
+}

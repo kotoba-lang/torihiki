@@ -1,0 +1,1212 @@
+; Markdown Documentation OaC Manifest for kotoba-lang/torihiki
+; Metadata + SHA-256 index only (full-text-held: false, ADR-0093 safe).
+
+(ontology kotoba.lang.torihikiexchange.docs
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:authority "kotoba-lang/torihiki")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba"])
+  (:md-count 200)
+  (:full-text-held false)
+
+  (instance :gov/DocumentationArtifact :md/doc-1
+    (:md/path "README.md")
+    (:md/role :readme)
+    (:md/bytes 48744)
+    (:md/sha256 "609019ebea121d53f8135e6031c02e4d260931d06bf26d7794798a83054c5c1e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-2
+    (:md/path "contracts/README.md")
+    (:md/role :readme)
+    (:md/bytes 303)
+    (:md/sha256 "9b2b820ecfe8f4de471d22527ea32dd841d4496f9f719c564b87914f2862bdda"))
+
+  (instance :gov/DocumentationArtifact :md/doc-3
+    (:md/path "docs/decentralization-roadmap.md")
+    (:md/role :doc)
+    (:md/bytes 14780)
+    (:md/sha256 "73358921eceae927dd71c490f9842f354f4f872cd1b9d1c3461356b5fe1e17b2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-4
+    (:md/path "docs/mt5-readonly-bridge.md")
+    (:md/role :doc)
+    (:md/bytes 7554)
+    (:md/sha256 "870f0629ce3f14863b6bec814d927096717ee9d66d50c450a031f361bbdc14b3"))
+
+  (instance :gov/DocumentationArtifact :md/doc-5
+    (:md/path "docs/multi-asset-and-metatrader-design.md")
+    (:md/role :doc)
+    (:md/bytes 17492)
+    (:md/sha256 "6d45df59edf1b6df22a77da66c30a5417b8b3b11c7934f4c0271d85c3f205f30"))
+
+  (instance :gov/DocumentationArtifact :md/doc-6
+    (:md/path "evidence/2026-09-03-2147-notrun-load.md")
+    (:md/role :doc)
+    (:md/bytes 672)
+    (:md/sha256 "eff2b553640fd7a6c8a06f5414be878862deb8c2d8fd1a783fb32aa1984509f4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-7
+    (:md/path "evidence/2026-09-03-bench-2046.md")
+    (:md/role :doc)
+    (:md/bytes 1119)
+    (:md/sha256 "27434fa9729df2cc08a43d9e75f2301d16ef962747521847194b36a48fed3e65"))
+
+  (instance :gov/DocumentationArtifact :md/doc-8
+    (:md/path "evidence/2026-09-03-bench-iter-2120.md")
+    (:md/role :doc)
+    (:md/bytes 931)
+    (:md/sha256 "585cc861fb9008aec8e82c50a40799d98c724de5269656c37b1d62356f95d86d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-9
+    (:md/path "evidence/2026-09-03-cron-bench-iteration-2318.md")
+    (:md/role :doc)
+    (:md/bytes 1103)
+    (:md/sha256 "5ab6e2f4fcf3240fa4c0c37c227474cdde1d87a82b4e937bcd5424eff2f83e73"))
+
+  (instance :gov/DocumentationArtifact :md/doc-10
+    (:md/path "evidence/2026-09-03-falsify-1-binding-race.md")
+    (:md/role :doc)
+    (:md/bytes 2792)
+    (:md/sha256 "cfac9c469699d35c5c5b8c42624480735efeca113f4869183f8d87ffbfad996c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-11
+    (:md/path "evidence/2026-09-03-falsify-2-snapshot-oid.md")
+    (:md/role :doc)
+    (:md/bytes 2664)
+    (:md/sha256 "32248894afa121df830624778db273744da16312a0b0dc6805266dc395085918"))
+
+  (instance :gov/DocumentationArtifact :md/doc-12
+    (:md/path "evidence/2026-09-03-falsify-2243-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 1137)
+    (:md/sha256 "c857cb51c675403f475d3b0023a75ebde8f70a3d7031870539214236205d8b02"))
+
+  (instance :gov/DocumentationArtifact :md/doc-13
+    (:md/path "evidence/2026-09-03-falsify-3-seeded-fuzz.md")
+    (:md/role :doc)
+    (:md/bytes 5247)
+    (:md/sha256 "5a9d6f7777f4b82903c8a6af2b324e129adb2c11be7da57ffdc6a3bdb765a970"))
+
+  (instance :gov/DocumentationArtifact :md/doc-14
+    (:md/path "evidence/2026-09-03-falsify-4-bench-cancel-arity.md")
+    (:md/role :doc)
+    (:md/bytes 3023)
+    (:md/sha256 "2e51a9b511a1c4157586215fb14d5c1f3ce9c18fc28966b6eff5acd371d7b012"))
+
+  (instance :gov/DocumentationArtifact :md/doc-15
+    (:md/path "evidence/2026-09-03-falsify-4-fuzz80-2325.md")
+    (:md/role :doc)
+    (:md/bytes 3326)
+    (:md/sha256 "0ceb607ba2f1e5113494b3c6ce146cf701f13d1d241a9f167f73db5a6f504c29"))
+
+  (instance :gov/DocumentationArtifact :md/doc-16
+    (:md/path "evidence/2026-09-03-falsify-4-notrun-load.md")
+    (:md/role :doc)
+    (:md/bytes 1580)
+    (:md/sha256 "0f8ea55c34f2d23fba81cb57f315e56cc1ff876a3a97c184916f61b3b3f76862"))
+
+  (instance :gov/DocumentationArtifact :md/doc-17
+    (:md/path "evidence/2026-09-03-falsify-notrun-2159-load.md")
+    (:md/role :doc)
+    (:md/bytes 1460)
+    (:md/sha256 "5bf4558365f90c539e4bb6583b2b5b4cd67402cdb2e3c8d61c8d0be4374206a1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-18
+    (:md/path "evidence/2026-09-03-falsify-notrun-2217.md")
+    (:md/role :doc)
+    (:md/bytes 1328)
+    (:md/sha256 "9a09fb04fe026b1a123f29bda6bb92cb1b30043c964946af78f5a7ee10379b68"))
+
+  (instance :gov/DocumentationArtifact :md/doc-19
+    (:md/path "evidence/2026-09-03-falsify4-notrun-2227.md")
+    (:md/role :doc)
+    (:md/bytes 1064)
+    (:md/sha256 "b972e4516e8e0831dd64cb3645f40426eaf5dddc429b8aeb4bde1e9513740146"))
+
+  (instance :gov/DocumentationArtifact :md/doc-20
+    (:md/path "evidence/2026-09-03-maturity-bench-1917.md")
+    (:md/role :doc)
+    (:md/bytes 1178)
+    (:md/sha256 "6fa4a4973edec4cb068a393686a83ad1b7d47e107a970f5e879adde187368225"))
+
+  (instance :gov/DocumentationArtifact :md/doc-21
+    (:md/path "evidence/2026-09-03-maturity-bench-1948.md")
+    (:md/role :doc)
+    (:md/bytes 1084)
+    (:md/sha256 "58a2b2698e12516e033d3744c86fd3367350b7945267e4d824e8ddfd3f658654"))
+
+  (instance :gov/DocumentationArtifact :md/doc-22
+    (:md/path "evidence/2026-09-03-maturity-bench.md")
+    (:md/role :doc)
+    (:md/bytes 1110)
+    (:md/sha256 "bdfd510948b1ad26c52ceef6b379e589c8365b1b6944b0fe9afac0e2e9544dd0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-23
+    (:md/path "evidence/2026-09-03-maturity-remeasure-1920.md")
+    (:md/role :doc)
+    (:md/bytes 944)
+    (:md/sha256 "ef591e9274a03a81c0dfd40ad598e6ac2c102b53b038ec717c72fd9c6e6144ac"))
+
+  (instance :gov/DocumentationArtifact :md/doc-24
+    (:md/path "evidence/2026-09-03-maturity-remeasure-1945.md")
+    (:md/role :doc)
+    (:md/bytes 3067)
+    (:md/sha256 "f9f311dc9607265dde2ce030fe5bbb17f8706d4d0c9f9f80bf9d598652bf8164"))
+
+  (instance :gov/DocumentationArtifact :md/doc-25
+    (:md/path "evidence/2026-09-03-maturity-remeasure-1952.md")
+    (:md/role :doc)
+    (:md/bytes 2692)
+    (:md/sha256 "27bd6793e5d670fdac860bbb9cffaf266123552cd3a59d8fa236346c2cdeae92"))
+
+  (instance :gov/DocumentationArtifact :md/doc-26
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2043.md")
+    (:md/role :doc)
+    (:md/bytes 2822)
+    (:md/sha256 "487bb0fd3d8f9d2791dab0de6da042465556a1d71acd09156279d25ae8ca86b1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-27
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2100.md")
+    (:md/role :doc)
+    (:md/bytes 4279)
+    (:md/sha256 "8e92d57aced5148bcaa49d1fda4c0b2faf0e333364ee4dda31fc567a12b808da"))
+
+  (instance :gov/DocumentationArtifact :md/doc-28
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2111.md")
+    (:md/role :doc)
+    (:md/bytes 2159)
+    (:md/sha256 "4c3e05060e254fec662684c475c4d341cdd46edc7777cd8c4774d5d671c91912"))
+
+  (instance :gov/DocumentationArtifact :md/doc-29
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2144.md")
+    (:md/role :doc)
+    (:md/bytes 1652)
+    (:md/sha256 "98b747af0e72b9851795563229eb549ec154f115f3f5b4ec2b6f8b2cfc685782"))
+
+  (instance :gov/DocumentationArtifact :md/doc-30
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2156.md")
+    (:md/role :doc)
+    (:md/bytes 3626)
+    (:md/sha256 "5b862d8fd6e615cf15d7d637c21025044054e8eee2d4bd3b15a56ec6c580a2b6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-31
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2231.md")
+    (:md/role :doc)
+    (:md/bytes 3368)
+    (:md/sha256 "c562581b79f4c6f26b3108e1d68e29f3152b667f8be5b387436c9e76dceed0bc"))
+
+  (instance :gov/DocumentationArtifact :md/doc-32
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2238.md")
+    (:md/role :doc)
+    (:md/bytes 2951)
+    (:md/sha256 "c5cfcc272ef86c4bbcf1cd9fadb291c0de990fbf297bdae6069827dc5d1baeff"))
+
+  (instance :gov/DocumentationArtifact :md/doc-33
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2257.md")
+    (:md/role :doc)
+    (:md/bytes 2384)
+    (:md/sha256 "f6dc06bd089ccdc5d31d57f2c85ea7697a1bb31251766455b8857e94115833cc"))
+
+  (instance :gov/DocumentationArtifact :md/doc-34
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2312.md")
+    (:md/role :doc)
+    (:md/bytes 2331)
+    (:md/sha256 "1d656ddd92faa50c5d81d464f7b96b2e2cd23bfb85a899200663a5704929976d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-35
+    (:md/path "evidence/2026-09-03-maturity-remeasure-2341.md")
+    (:md/role :doc)
+    (:md/bytes 2911)
+    (:md/sha256 "51033e4a083d0991afa6511ed91827f23ac4d727f0cf89410da5b65c72d5ebd7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-36
+    (:md/path "evidence/2026-09-03-notrun-fuzz-load-gate-2013.md")
+    (:md/role :doc)
+    (:md/bytes 1136)
+    (:md/sha256 "bec8f126a4f4dacd428939d2d54efb735a5c21a9cfbad23bf3ac55c7b40bf5c4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-37
+    (:md/path "evidence/2026-09-03-notrun-fuzz-load-gate-2024.md")
+    (:md/role :doc)
+    (:md/bytes 1518)
+    (:md/sha256 "9f47201a32c2caa523de3206fc2e88e5563521fc0f57ac154fabbf34c589a1e4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-38
+    (:md/path "evidence/2026-09-03-notrun-fuzz-load-gate.md")
+    (:md/role :doc)
+    (:md/bytes 957)
+    (:md/sha256 "bf2ab80de79bb4ef4d44a1e5009306977cc0f3a8be1a0ecba2025a70db66db45"))
+
+  (instance :gov/DocumentationArtifact :md/doc-39
+    (:md/path "evidence/2026-09-03-notrun-hostload-2217.md")
+    (:md/role :doc)
+    (:md/bytes 1165)
+    (:md/sha256 "b19a2501e2da5b7101c456d03e923f7acbafe5bfe3c3a2e41c55b9bb632d9a38"))
+
+  (instance :gov/DocumentationArtifact :md/doc-40
+    (:md/path "evidence/2026-09-03-notrun-load-2142.md")
+    (:md/role :doc)
+    (:md/bytes 942)
+    (:md/sha256 "84763be7927274be9e27d4e74dae64f0e300e7765b5b32b7d4032de9e0bbf5e8"))
+
+  (instance :gov/DocumentationArtifact :md/doc-41
+    (:md/path "evidence/2026-09-03-notrun-maturity-2007.md")
+    (:md/role :doc)
+    (:md/bytes 1224)
+    (:md/sha256 "08c34cde0df82820ed2a993145dc9cef168a2491120214e6c85951c83649d9c7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-42
+    (:md/path "evidence/2026-09-04-bench-iteration-0754.md")
+    (:md/role :doc)
+    (:md/bytes 1096)
+    (:md/sha256 "cfa27724158ef33c0e89071362b46a8ed5b45dbe08d5e841b8f3bae36f434ef7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-43
+    (:md/path "evidence/2026-09-04-bench-iteration-0823-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 725)
+    (:md/sha256 "d7cd82a70663af5733814c6d7cb314af5e0a59ac777d66a2e73ad4adab6eb50c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-44
+    (:md/path "evidence/2026-09-04-bench-iteration-0924-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 754)
+    (:md/sha256 "5e64fdf9853552d4a54b4e75b9b8314e8be00bcfbadf4a969cee4ea64336bb70"))
+
+  (instance :gov/DocumentationArtifact :md/doc-45
+    (:md/path "evidence/2026-09-04-falsify-0013.md")
+    (:md/role :doc)
+    (:md/bytes 2193)
+    (:md/sha256 "4a79c84aaa5af2ab378a8db3b6c1712a71e80ab325bd4f314d7deaccf7d63b2f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-46
+    (:md/path "evidence/2026-09-04-falsify-10-funding-residue-accum-overflow-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 3636)
+    (:md/sha256 "ec58963e6fd7980c7ad81955f562f2b4aff5488c8e74d4eee9ef5df6934dbb64"))
+
+  (instance :gov/DocumentationArtifact :md/doc-47
+    (:md/path "evidence/2026-09-04-falsify-10-funding-residue-accum-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 6837)
+    (:md/sha256 "799aab964ccf0c64e14e957e54dfd5c3659db06f2b829058b641f581feb175b9"))
+
+  (instance :gov/DocumentationArtifact :md/doc-48
+    (:md/path "evidence/2026-09-04-falsify-11-fees-collected-accum-overflow-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 3227)
+    (:md/sha256 "7523dcb2dc8d80ab78e6f8d889d420080640c0749a4b70189702cc3065a20ddd"))
+
+  (instance :gov/DocumentationArtifact :md/doc-49
+    (:md/path "evidence/2026-09-04-falsify-11-fees-collected-accum-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 7912)
+    (:md/sha256 "1cbdb233e828d2db9174133db03180a865fe942f779eb1e49f4169f13cfe33dc"))
+
+  (instance :gov/DocumentationArtifact :md/doc-50
+    (:md/path "evidence/2026-09-04-falsify-12-deficit-accum-real-sweep.md")
+    (:md/role :doc)
+    (:md/bytes 6532)
+    (:md/sha256 "622f8e2464c7c6e9257a7d54f8f404a24cc0e849ad4a370f5e8f2330efd786b0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-51
+    (:md/path "evidence/2026-09-04-falsify-5-ring-offset-boundary.md")
+    (:md/role :doc)
+    (:md/bytes 3040)
+    (:md/sha256 "1ad6473c1af58b5f0308dc6a120b70a8a77e60166e3f776d62ccd18a26bdeed6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-52
+    (:md/path "evidence/2026-09-04-falsify-6-validate-i53-halt.md")
+    (:md/role :doc)
+    (:md/bytes 5773)
+    (:md/sha256 "5e683d0effac83511441b152a03532258f54ce898396e82cc78de82dfc3b4991"))
+
+  (instance :gov/DocumentationArtifact :md/doc-53
+    (:md/path "evidence/2026-09-04-falsify-7-indomain-notional-halt.md")
+    (:md/role :doc)
+    (:md/bytes 6518)
+    (:md/sha256 "cba960e6aa83ab16707fd5c576c9c787b46096e5ae069226e92ace8cef74997b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-54
+    (:md/path "evidence/2026-09-04-falsify-7-notrun-load.md")
+    (:md/role :doc)
+    (:md/bytes 1092)
+    (:md/sha256 "eabae20898b755206892fc912e43d308629a2edf4f88b7cae3bb116887b25719"))
+
+  (instance :gov/DocumentationArtifact :md/doc-55
+    (:md/path "evidence/2026-09-04-falsify-8-cumulative-deposit-overflow-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 3498)
+    (:md/sha256 "f4d8086c8e1049698e2a625c2ef7c4141bc277d91cd9bb6a3a2c50d70dcc7c52"))
+
+  (instance :gov/DocumentationArtifact :md/doc-56
+    (:md/path "evidence/2026-09-04-falsify-8-cumulative-deposit-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 4511)
+    (:md/sha256 "b496446b7e293c778ebdd4db70e59c1e19f309c03ed41eae2a441f80023746d1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-57
+    (:md/path "evidence/2026-09-04-falsify-9-deficit-accum-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 5233)
+    (:md/sha256 "b07a35301d15c1e6ac52d444c08ba780b6f33524fa7b3a1232304672f24915b6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-58
+    (:md/path "evidence/2026-09-04-falsify-9-fees-collected-accum-overflow-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 2411)
+    (:md/sha256 "56d60a8760e67c272401fe9023c68e347e36133c48272a8020adeda998b752f1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-59
+    (:md/path "evidence/2026-09-04-falsify-notrun-0125.md")
+    (:md/role :doc)
+    (:md/bytes 1413)
+    (:md/sha256 "83a2b70bbecf0187e0e7ac3fd4a15abaf1c4b391700d9dcf08a5ee47d96bd1b4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-60
+    (:md/path "evidence/2026-09-04-maturity-bench-0121.md")
+    (:md/role :doc)
+    (:md/bytes 1636)
+    (:md/sha256 "7b9d8bb2c59d0229ebe0f395fac89dd444b64f525be03e8c841040fb2d3aa188"))
+
+  (instance :gov/DocumentationArtifact :md/doc-61
+    (:md/path "evidence/2026-09-04-maturity-bench-0251.md")
+    (:md/role :doc)
+    (:md/bytes 1293)
+    (:md/sha256 "0a301db17ea4ef07689de6d6536b9b9dc047f156e6b4b47f3552ed253cea1e26"))
+
+  (instance :gov/DocumentationArtifact :md/doc-62
+    (:md/path "evidence/2026-09-04-maturity-bench-0519.md")
+    (:md/role :doc)
+    (:md/bytes 993)
+    (:md/sha256 "9b71c5fdd06756cc900c164e323fb69c6940418e45b6859a0aa88dda1dd5f714"))
+
+  (instance :gov/DocumentationArtifact :md/doc-63
+    (:md/path "evidence/2026-09-04-maturity-iteration-0418-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 674)
+    (:md/sha256 "f6111beff8aa338e0cf4d08453c269daf5a0a7b0112d9ae7ac6fb5374a6ffc34"))
+
+  (instance :gov/DocumentationArtifact :md/doc-64
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0016.md")
+    (:md/role :doc)
+    (:md/bytes 2356)
+    (:md/sha256 "3b52fe4f4ffd3613cfb24d4e987f2a5df320fa66b45cd73c50fc24073d73c4af"))
+
+  (instance :gov/DocumentationArtifact :md/doc-65
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0038.md")
+    (:md/role :doc)
+    (:md/bytes 2156)
+    (:md/sha256 "fbcf63c6275fa3510da7bcf7fbec5005a8e792803208be49a8ebfec8ed88af53"))
+
+  (instance :gov/DocumentationArtifact :md/doc-66
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0102.md")
+    (:md/role :doc)
+    (:md/bytes 1853)
+    (:md/sha256 "f22bd4ac8c59e104ec59e14da994630862cd19eadee113d581c7ec30c617310b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-67
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0114.md")
+    (:md/role :doc)
+    (:md/bytes 1941)
+    (:md/sha256 "6096fb4d3ad807b03d2b18b4fd187bd79a72d10666ee9bfb7f5877c3528f0b87"))
+
+  (instance :gov/DocumentationArtifact :md/doc-68
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0126.md")
+    (:md/role :doc)
+    (:md/bytes 3845)
+    (:md/sha256 "b9b4269a8305de3bad71cff3857f7a999a22c54da17246df01a44a9c4956c9d7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-69
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0156.md")
+    (:md/role :doc)
+    (:md/bytes 857)
+    (:md/sha256 "3b79ac37d2f1031b8091188162ae9624f85d01ac59558b41a127f0fb5d60ed17"))
+
+  (instance :gov/DocumentationArtifact :md/doc-70
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0231.md")
+    (:md/role :doc)
+    (:md/bytes 1686)
+    (:md/sha256 "40542dd20ac23f10db20b9e8e258679c730ce007e57c5b25acbb0a5547f0dbad"))
+
+  (instance :gov/DocumentationArtifact :md/doc-71
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0314.md")
+    (:md/role :doc)
+    (:md/bytes 1544)
+    (:md/sha256 "0cb29b0f7984f39c0e3f5441fc7db391e93f386cdad2e80e3ffbe415acfe615d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-72
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0349.md")
+    (:md/role :doc)
+    (:md/bytes 1592)
+    (:md/sha256 "d28c6eb9869b67dca2526e54f792a997a595b2e4a80152e36c5cde9178267706"))
+
+  (instance :gov/DocumentationArtifact :md/doc-73
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0408.md")
+    (:md/role :doc)
+    (:md/bytes 1560)
+    (:md/sha256 "d56a83280ce0ec0edb7995ce49d4025d9f43eab537dbb843e1bf66e8c1adde1c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-74
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0457.md")
+    (:md/role :doc)
+    (:md/bytes 1514)
+    (:md/sha256 "df3eee507f4f8859063c17b17238f717e04936dd01d93b4cd228e501aa734795"))
+
+  (instance :gov/DocumentationArtifact :md/doc-75
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0507.md")
+    (:md/role :doc)
+    (:md/bytes 1579)
+    (:md/sha256 "f93592b82a86bacaf4ab2bb2c4e27428e154ed202bea0a7bc5735f03d9893cbb"))
+
+  (instance :gov/DocumentationArtifact :md/doc-76
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0520.md")
+    (:md/role :doc)
+    (:md/bytes 1538)
+    (:md/sha256 "ee897c341b86351f6640c58e6bac54743eb0647a60ae8fa382b377787117e5a6"))
+
+  (instance :gov/DocumentationArtifact :md/doc-77
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0542.md")
+    (:md/role :doc)
+    (:md/bytes 1580)
+    (:md/sha256 "8a8e88afa3073cacd260492b604104c61f6abe26f02428b7214d0d47d904549c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-78
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0551.md")
+    (:md/role :doc)
+    (:md/bytes 1761)
+    (:md/sha256 "6fc2dec3f7aed82115690a86f6c97dfe15d6860a5768a80bd27acbc375e67430"))
+
+  (instance :gov/DocumentationArtifact :md/doc-79
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0608.md")
+    (:md/role :doc)
+    (:md/bytes 1548)
+    (:md/sha256 "2f95f88861e9b619996f024c8798ac6c776a142a43b870254175123273922da2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-80
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0614.md")
+    (:md/role :doc)
+    (:md/bytes 1218)
+    (:md/sha256 "b7b17656e13b36b93fe1f55e68955760f7746763cd7c1ebde61fee7dffa6b4a5"))
+
+  (instance :gov/DocumentationArtifact :md/doc-81
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0644.md")
+    (:md/role :doc)
+    (:md/bytes 2105)
+    (:md/sha256 "3bebe415c6d87dd0ddee8c7cf1620c1882bbabc5fd90a0bde1660935188e2437"))
+
+  (instance :gov/DocumentationArtifact :md/doc-82
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0657.md")
+    (:md/role :doc)
+    (:md/bytes 3127)
+    (:md/sha256 "79c73091926f94a811e2dbe98224fe69bd26827760cdb77fdc860b341293dae4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-83
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0712.md")
+    (:md/role :doc)
+    (:md/bytes 2822)
+    (:md/sha256 "2e6be1c3e657aa7508fbacd3a57015d1cebe1eec777d02365d6e27a065b439e9"))
+
+  (instance :gov/DocumentationArtifact :md/doc-84
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0745.md")
+    (:md/role :doc)
+    (:md/bytes 2863)
+    (:md/sha256 "0fe683ba98bc1897ce89b8ea3045d1a25843c1932168668d2db8ce8585a410c2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-85
+    (:md/path "evidence/2026-09-04-maturity-remeasure-0839.md")
+    (:md/role :doc)
+    (:md/bytes 2998)
+    (:md/sha256 "5c2a1cea0f3f9014c51ee50055b9290abdcda68e224720b8df3f03fbfcc9e330"))
+
+  (instance :gov/DocumentationArtifact :md/doc-86
+    (:md/path "evidence/2026-09-04-maturity-remeasure-1120.md")
+    (:md/role :doc)
+    (:md/bytes 2514)
+    (:md/sha256 "8af3c9c19a3b2b6031cf713e1f59f93a4c032bb032d5a0905ed25bc5dd631891"))
+
+  (instance :gov/DocumentationArtifact :md/doc-87
+    (:md/path "evidence/2026-09-04-maturity-remeasure-2328.md")
+    (:md/role :doc)
+    (:md/bytes 1720)
+    (:md/sha256 "9c90a7b6bf86dfa7ad79bfe66cbf392225eafbe17aeb6cf71935610df07c03a4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-88
+    (:md/path "evidence/2026-09-04-maturity-remeasure-notrun-load-0336.md")
+    (:md/role :doc)
+    (:md/bytes 2333)
+    (:md/sha256 "e8de4a9c964c84663d131ddfda1c633c160158be0e558dc75410278538dc5fa1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-89
+    (:md/path "evidence/2026-09-04-maturity-remeasure-notrun-load-0721.md")
+    (:md/role :doc)
+    (:md/bytes 1108)
+    (:md/sha256 "03bd8c7101c67e3e49822372462e47943e2ae74ef412de41c80f968360eefd02"))
+
+  (instance :gov/DocumentationArtifact :md/doc-90
+    (:md/path "evidence/2026-09-04-maturity-remeasure-notrun-load-0808.md")
+    (:md/role :doc)
+    (:md/bytes 1697)
+    (:md/sha256 "b928d5aaa4ee269595d396fe86934b9ff97ec34e2e159ced8df2898b2137550b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-91
+    (:md/path "evidence/2026-09-04-maturity-remeasure-notrun-load-0826.md")
+    (:md/role :doc)
+    (:md/bytes 1879)
+    (:md/sha256 "706f5cbf7c5f7b8813f639ae3e2201af93446752cba022c33ecd24d490f2685f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-92
+    (:md/path "evidence/2026-09-04-maturity-remeasure-notrun-load-0955.md")
+    (:md/role :doc)
+    (:md/bytes 3407)
+    (:md/sha256 "fe6f4a6282d6b197f62654c86c5e08d87c498f1e08496a3ff13b53a69dad5946"))
+
+  (instance :gov/DocumentationArtifact :md/doc-93
+    (:md/path "evidence/2026-09-04-maturity-remeasure-notrun-load-1006.md")
+    (:md/role :doc)
+    (:md/bytes 1889)
+    (:md/sha256 "384644121d9e54a07a5f022b8036034e2f9681e040e3bc7619e953ee351474d4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-94
+    (:md/path "evidence/2026-09-04-notrun-1306-load.md")
+    (:md/role :doc)
+    (:md/bytes 444)
+    (:md/sha256 "4049e9337a01b262ab76352abe398fae84a80584eb964321379121e066b9a0df"))
+
+  (instance :gov/DocumentationArtifact :md/doc-95
+    (:md/path "evidence/2026-09-04-notrun-highload-0550.md")
+    (:md/role :doc)
+    (:md/bytes 1000)
+    (:md/sha256 "a0f2b1b94364396c370c9ee22fb4d71682ee94a27bd6033f6f76940932de4314"))
+
+  (instance :gov/DocumentationArtifact :md/doc-96
+    (:md/path "evidence/2026-09-09-0945-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2557)
+    (:md/sha256 "e026e5c538bcf090b065fbc9273bdef971075d5a5d582ac39b999b4844782e93"))
+
+  (instance :gov/DocumentationArtifact :md/doc-97
+    (:md/path "evidence/2026-09-09-0958-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 4082)
+    (:md/sha256 "c6e4ceb5180fd18d4f9c6d128cc3583d9865dc53423fd2234f33ce9698ebfc99"))
+
+  (instance :gov/DocumentationArtifact :md/doc-98
+    (:md/path "evidence/2026-09-09-1016-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 3674)
+    (:md/sha256 "e2e9ecceaf289c332dbfd4e689a4db8ca29dc7b46daeebd1036759b30cb4ffcd"))
+
+  (instance :gov/DocumentationArtifact :md/doc-99
+    (:md/path "evidence/2026-09-09-1027-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2773)
+    (:md/sha256 "8c5f9472bb444e40e4109f9b35e7b635216fbd12bae1d613e8f9ccb5c51e3b9c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-100
+    (:md/path "evidence/2026-09-09-1028-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 3482)
+    (:md/sha256 "14a5242db2b857f89b2eeb52600077a36dfe46f3158658b51d992e7b9b6a2bba"))
+
+  (instance :gov/DocumentationArtifact :md/doc-101
+    (:md/path "evidence/2026-09-09-1037-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2293)
+    (:md/sha256 "baa1d478a5aaa54bde6f11b35dfea467f04f998a8c720178060485a7a4d6345c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-102
+    (:md/path "evidence/2026-09-09-1045-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1741)
+    (:md/sha256 "e8d015396c7b80ac484341d7f34816131fe2e90d61ca8ebd9a3211dc44912982"))
+
+  (instance :gov/DocumentationArtifact :md/doc-103
+    (:md/path "evidence/2026-09-09-1049-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1706)
+    (:md/sha256 "e6008a367f0840b67d10bc81e4b5798a3dc6acf0d2d4dcce01ef9a97dac8e8fa"))
+
+  (instance :gov/DocumentationArtifact :md/doc-104
+    (:md/path "evidence/2026-09-09-1100-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2350)
+    (:md/sha256 "06c22891dbe819f74b7831a91b2a68f9bc90f8349e86a3464f12222f4d17a441"))
+
+  (instance :gov/DocumentationArtifact :md/doc-105
+    (:md/path "evidence/2026-09-09-1109-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2169)
+    (:md/sha256 "8f70b50c947db615268ce0acdfdb891db9190296b1729f86268064f00ef6fbaf"))
+
+  (instance :gov/DocumentationArtifact :md/doc-106
+    (:md/path "evidence/2026-09-09-1115-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1043)
+    (:md/sha256 "df4227fcfbe3415bfab048ffa860d4757091f6f721c08be0daa193f3f37b89b3"))
+
+  (instance :gov/DocumentationArtifact :md/doc-107
+    (:md/path "evidence/2026-09-09-1125-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 358)
+    (:md/sha256 "affed17e0e91fca1282903e308d5300c5c4b51f6347a5b0fa05b99cd9cd58ba2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-108
+    (:md/path "evidence/2026-09-09-1141-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1582)
+    (:md/sha256 "58a8c51c8568c6f21d822eac25f30c74bff4f987d4b5e9ed71ffd81708e4fbc0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-109
+    (:md/path "evidence/2026-09-09-1156-maturity-remeasure-frame392.md")
+    (:md/role :doc)
+    (:md/bytes 2189)
+    (:md/sha256 "668175f79693c055c40b8fa161ca53808eb61398374005c686704abce89b34b3"))
+
+  (instance :gov/DocumentationArtifact :md/doc-110
+    (:md/path "evidence/2026-09-09-1206-falsify13-hypothesis.md")
+    (:md/role :doc)
+    (:md/bytes 1370)
+    (:md/sha256 "bf862550c023b9342960d926dba2a42410bf39a7cf9c825725ad40fe970a28fa"))
+
+  (instance :gov/DocumentationArtifact :md/doc-111
+    (:md/path "evidence/2026-09-09-1228-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1978)
+    (:md/sha256 "97f9ba5e416e060523f0db6fd7d10f04102c0f4558d56cbc38c004f826b2f83e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-112
+    (:md/path "evidence/2026-09-09-1241-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2126)
+    (:md/sha256 "751e6971a906690ee2f2ba8cc87a72b2d3deb9a60f11f63e591ed38c7ccc1fa1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-113
+    (:md/path "evidence/2026-09-09-1246-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2336)
+    (:md/sha256 "57323f4e8dbca1e9672e88748c8f1c1abbce89438b7ca1e7952f3b21fcc10453"))
+
+  (instance :gov/DocumentationArtifact :md/doc-114
+    (:md/path "evidence/2026-09-09-1255-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 408)
+    (:md/sha256 "603b19ea915a4a59e6ce0fda18f5609c08fb1c36fe57e17ee153f7a4d9a87af8"))
+
+  (instance :gov/DocumentationArtifact :md/doc-115
+    (:md/path "evidence/2026-09-09-1305-maturity-remeasure.md")
+    (:md/role :doc)
+    (:md/bytes 1764)
+    (:md/sha256 "b5ee9ab7f60b8959046c53b277775879a5fc7708193655cf8f866001c643d16f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-116
+    (:md/path "evidence/2026-09-09-1315-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1482)
+    (:md/sha256 "5b9bc9fb69826194e87122aa58da36e4868a471fde2e86cae224c7b2f716ba88"))
+
+  (instance :gov/DocumentationArtifact :md/doc-117
+    (:md/path "evidence/2026-09-09-1319-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1456)
+    (:md/sha256 "873446c9bceb5b32898c667db26e81c5fac670f06c1bbcc7150c0688393f213a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-118
+    (:md/path "evidence/2026-09-09-1322-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1429)
+    (:md/sha256 "bad7f3b6565e7eb5d10e9b727ee4c5f261e09835a269dc31eb8e100b8aa88211"))
+
+  (instance :gov/DocumentationArtifact :md/doc-119
+    (:md/path "evidence/2026-09-09-1326-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1829)
+    (:md/sha256 "7331d9ca624bbf4ea2ab2a33c246713bd273b973734e4de3cb4a412f7e3f0f22"))
+
+  (instance :gov/DocumentationArtifact :md/doc-120
+    (:md/path "evidence/2026-09-09-1336-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 659)
+    (:md/sha256 "cc83ca2cff4ceff4280fc37f17ed8c74d91ecb2285bb509f049c2d11303c4ef3"))
+
+  (instance :gov/DocumentationArtifact :md/doc-121
+    (:md/path "evidence/2026-09-09-1344-maturity-remeasure-frame401.md")
+    (:md/role :doc)
+    (:md/bytes 1946)
+    (:md/sha256 "51cc28f57fbb5506bc6c0426a136d70b4774dc2bc3a9796b77659e90caeb375f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-122
+    (:md/path "evidence/2026-09-09-1352-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 752)
+    (:md/sha256 "9cfdd14358f797634f4624abb1bed6fcb97eba0107b9afe003ca208ff4a14399"))
+
+  (instance :gov/DocumentationArtifact :md/doc-123
+    (:md/path "evidence/2026-09-09-1706-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1340)
+    (:md/sha256 "de575aa6ff2e71716e2785bbcf99dcc524909badbb15e68cba0cab0f8953294d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-124
+    (:md/path "evidence/2026-09-09-2011-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1811)
+    (:md/sha256 "58ca36a78c81aa90558b1f47cd028d9a1a10d3e30a7ce34da72729be29e52759"))
+
+  (instance :gov/DocumentationArtifact :md/doc-125
+    (:md/path "evidence/2026-09-09-2309-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1623)
+    (:md/sha256 "2970554dccf5e45b99e730ea19b694616e56f877d680d7dc05bd2b5cca908a86"))
+
+  (instance :gov/DocumentationArtifact :md/doc-126
+    (:md/path "evidence/2026-09-09-falsify-13-insurance-fund-accum-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 6677)
+    (:md/sha256 "b6d2e56b36525c05a94619e4721e03d3c75abe4bf0b58759ff54e03045a56512"))
+
+  (instance :gov/DocumentationArtifact :md/doc-127
+    (:md/path "evidence/2026-09-09-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 862)
+    (:md/sha256 "bd018d6f0ac89141efeecc8ff4dc6f2136e82dd153bd1151a5d974fed9a78dc1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-128
+    (:md/path "evidence/2026-09-10-0106-maturity-remeasure-frame406.md")
+    (:md/role :doc)
+    (:md/bytes 2040)
+    (:md/sha256 "f687d5f9587a8199b411368a9a8161611b7be7f8b198a561ccf0964c772bdad1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-129
+    (:md/path "evidence/2026-09-10-0210-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2306)
+    (:md/sha256 "f859b5283d28018bf6f0b6e06017c14ca77d68ed4a2c19231cbb98395aa04e86"))
+
+  (instance :gov/DocumentationArtifact :md/doc-130
+    (:md/path "evidence/2026-09-10-1111-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1661)
+    (:md/sha256 "842f3040bd3611bc2ae5d2d3939a690ebe4c581d9294461e61365c06544c4390"))
+
+  (instance :gov/DocumentationArtifact :md/doc-131
+    (:md/path "evidence/2026-09-10-1309-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1661)
+    (:md/sha256 "232a2ecaa094ff389a382366e80153ef50a0121b1d0618889972a236a7e60d8b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-132
+    (:md/path "evidence/2026-09-10-1409-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1302)
+    (:md/sha256 "6f8d271e6d7569da11df0873bf63ffd15401ff3ccbb606279a638ce13d87bc75"))
+
+  (instance :gov/DocumentationArtifact :md/doc-133
+    (:md/path "evidence/2026-09-10-2013-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1405)
+    (:md/sha256 "ae72fdc695a00db27475c1e0caf5cd128b17c7eab9addea2f659169263cb817b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-134
+    (:md/path "evidence/2026-09-10-2311-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1730)
+    (:md/sha256 "e1bf7ce1c175b1c702964bda6bf0ad62667d3319535418e235e74887e47b5c75"))
+
+  (instance :gov/DocumentationArtifact :md/doc-135
+    (:md/path "evidence/2026-09-10-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1516)
+    (:md/sha256 "ee103195b86577c50a3df6f19db139920feecead947292d073898ff200b0dc0f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-136
+    (:md/path "evidence/2026-09-11-0349-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 3258)
+    (:md/sha256 "cc7bfc8d311aecadd7dd07eb6a94888ece4c0cc8b621490b88a2c5608c58dfc3"))
+
+  (instance :gov/DocumentationArtifact :md/doc-137
+    (:md/path "evidence/2026-09-11-0514-frame412-collection-frame413.md")
+    (:md/role :doc)
+    (:md/bytes 3451)
+    (:md/sha256 "af932246a8e658ef30ec26790311e96cdc844edbc875ff5e1f2e90a00947a22d"))
+
+  (instance :gov/DocumentationArtifact :md/doc-138
+    (:md/path "evidence/2026-09-11-0614-frame414-notrun-loadgate.md")
+    (:md/role :doc)
+    (:md/bytes 2432)
+    (:md/sha256 "824d53332364c712e3f68b3be54b26c3f26b8f01e0ad5a2efa880146abb82168"))
+
+  (instance :gov/DocumentationArtifact :md/doc-139
+    (:md/path "evidence/2026-09-11-0904-maturity-remeasure-frame415-collection.md")
+    (:md/role :doc)
+    (:md/bytes 2381)
+    (:md/sha256 "5de7417d15da6d909a29ba9b2fa32ce3a3a67fcd44bd1badab29310811e8a547"))
+
+  (instance :gov/DocumentationArtifact :md/doc-140
+    (:md/path "evidence/2026-09-11-1111-frame417-notrun-loadgate.md")
+    (:md/role :doc)
+    (:md/bytes 1742)
+    (:md/sha256 "c5dbd4739962006d13a368c3100acd969bd78742ff7ca5cc47b031bf976371eb"))
+
+  (instance :gov/DocumentationArtifact :md/doc-141
+    (:md/path "evidence/2026-09-11-1704-frame418-notrun-loadgate.md")
+    (:md/role :doc)
+    (:md/bytes 2448)
+    (:md/sha256 "87b90132c25b5a9f3103a195fb31ed2c95b5f1ced8a018036f94025ce66a0a8b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-142
+    (:md/path "evidence/2026-09-11-1709-frame419-notrun-loadgate.md")
+    (:md/role :doc)
+    (:md/bytes 2349)
+    (:md/sha256 "4e08c17c1aa0a4d435ae616e9970a43f1e719d0037aec9fc60a1e2dc630dc19f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-143
+    (:md/path "evidence/2026-09-11-1821-frame420-notrun-loadgate.md")
+    (:md/role :doc)
+    (:md/bytes 559)
+    (:md/sha256 "0d87e8e3212bbc1d358b915436e984906878c5d6a37e7679eed82575d0d1cf6b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-144
+    (:md/path "evidence/2026-09-11-2009-frame421-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1372)
+    (:md/sha256 "3afc2f36a46c99aad236fb5232070a225f50da00e696014641df419dfcff0f25"))
+
+  (instance :gov/DocumentationArtifact :md/doc-145
+    (:md/path "evidence/2026-09-11-2309-frame423-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1321)
+    (:md/sha256 "6fa23940561e54c0cec1a0180631752f95910c1571bb73c94be54ac5bf0fe501"))
+
+  (instance :gov/DocumentationArtifact :md/doc-146
+    (:md/path "evidence/2026-09-12-0022-frame424-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1325)
+    (:md/sha256 "f48594b15a4a751665aa501ad27ddc2d5abdf1652212bf32d52074d64901f6ef"))
+
+  (instance :gov/DocumentationArtifact :md/doc-147
+    (:md/path "evidence/2026-09-12-0105-frame425-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1057)
+    (:md/sha256 "c3b7491cd7d13333b61ff59bec37734b1718f6c1c75d6e0e46ffa5198beefb78"))
+
+  (instance :gov/DocumentationArtifact :md/doc-148
+    (:md/path "evidence/2026-09-12-0216-frame426-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1076)
+    (:md/sha256 "3bcdea87038dd4aa3caf0acce72a5a383f31347646b2854d5d5fe7f1ac04ad87"))
+
+  (instance :gov/DocumentationArtifact :md/doc-149
+    (:md/path "evidence/2026-09-12-2016-frame428-partial-genuine.md")
+    (:md/role :doc)
+    (:md/bytes 2914)
+    (:md/sha256 "640883146914ac201771c7a12ceb728ab1dd7f2681f48624e0385a0c72880390"))
+
+  (instance :gov/DocumentationArtifact :md/doc-150
+    (:md/path "evidence/2026-09-12-2317-frame429-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1510)
+    (:md/sha256 "bcba90ab4206d658c3e3cc37ccf3291ab0f453404b73b969046235488785b849"))
+
+  (instance :gov/DocumentationArtifact :md/doc-151
+    (:md/path "evidence/2026-09-13-0112-frame430-genuine-cutover-recheck.md")
+    (:md/role :doc)
+    (:md/bytes 2687)
+    (:md/sha256 "85890cd9bec27180f5af2d4b54f397c5c21c14315f4ab1f5f5cc1b2871dbbf9c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-152
+    (:md/path "evidence/2026-09-13-1412-frame431-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1650)
+    (:md/sha256 "e2dd7f76894affbde6073a7e2f3c268ec6f424d1dcedacc1169b631fc845b399"))
+
+  (instance :gov/DocumentationArtifact :md/doc-153
+    (:md/path "evidence/2026-09-13-1825-frame432-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1234)
+    (:md/sha256 "682e148514f41740e272cbddd99fc6fcf803188fcbf1e1df51373502fc99b5ac"))
+
+  (instance :gov/DocumentationArtifact :md/doc-154
+    (:md/path "evidence/2026-09-13-2028-frame433-genuine-interrupted.md")
+    (:md/role :doc)
+    (:md/bytes 2741)
+    (:md/sha256 "e2720696dc7e384db3d6908947a7fb7fa11e28c69fb9041475f90d4cf7d69fd3"))
+
+  (instance :gov/DocumentationArtifact :md/doc-155
+    (:md/path "evidence/2026-09-13-2123-frame434-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2103)
+    (:md/sha256 "b8b19cdf0069962eee0ded45736d30908c338f2e0a2382e47895f5b37d640e90"))
+
+  (instance :gov/DocumentationArtifact :md/doc-156
+    (:md/path "evidence/2026-09-13-2319-frame435-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1562)
+    (:md/sha256 "5cdc487831f2da3f9f1bcb01db6f994c76e5a0b949c723eb0ee66051055f2f13"))
+
+  (instance :gov/DocumentationArtifact :md/doc-157
+    (:md/path "evidence/2026-09-14-0020-frame436-genuine-nbb-41st-pass-jvm-cljk-rootcause.md")
+    (:md/role :doc)
+    (:md/bytes 3910)
+    (:md/sha256 "46b946f1caca40ece7fbfacf6e924cb7d4a06b6920e44b3e9cfe6e36a0175593"))
+
+  (instance :gov/DocumentationArtifact :md/doc-158
+    (:md/path "evidence/2026-09-14-0222-falsify-14-multi-account-aggregate-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 4708)
+    (:md/sha256 "10b878e64294f7e83f6a63a5442c030ca6677911a2b9842f3c6365ea8f7f3dc8"))
+
+  (instance :gov/DocumentationArtifact :md/doc-159
+    (:md/path "evidence/2026-09-14-0222-falsify14-hypothesis.md")
+    (:md/role :doc)
+    (:md/bytes 1755)
+    (:md/sha256 "5146b26ca8459b922a30f12b9e9d807989e36fef450f2f421a7feeafc4359071"))
+
+  (instance :gov/DocumentationArtifact :md/doc-160
+    (:md/path "evidence/2026-09-14-0512-frame438-genuine-jvm-suite-rename-copy-pass-suite137.md")
+    (:md/role :doc)
+    (:md/bytes 3244)
+    (:md/sha256 "e7766be44359a8ac8fdb12c7700a34549a6e41ee589a0f57358fb9ad31679283"))
+
+  (instance :gov/DocumentationArtifact :md/doc-161
+    (:md/path "evidence/2026-09-14-055x-frame439-genuine-bench-rename-copy-known-red-33rd.md")
+    (:md/role :doc)
+    (:md/bytes 2603)
+    (:md/sha256 "6037b19b5a145ab5cb51c5382491a791044b9fbd4193f3bab7df4ea335aaec14"))
+
+  (instance :gov/DocumentationArtifact :md/doc-162
+    (:md/path "evidence/2026-09-14-063x-frame440-genuine-parity-40th-fuzz-33rd.md")
+    (:md/role :doc)
+    (:md/bytes 2751)
+    (:md/sha256 "f8cfd8a2c148d17e669cdf7136703f0620a0fa96b81dfdd23b57a5fb9c7c0693"))
+
+  (instance :gov/DocumentationArtifact :md/doc-163
+    (:md/path "evidence/2026-09-14-0826-falsify15-hypothesis.md")
+    (:md/role :doc)
+    (:md/bytes 1030)
+    (:md/sha256 "1c94d9d662211b7f0e680f926037cfa7c65da21a7686375fd05bb4c478f86662"))
+
+  (instance :gov/DocumentationArtifact :md/doc-164
+    (:md/path "evidence/2026-09-14-0826-falsify15-verdict-bench-owner-wired-cancel-zero.md")
+    (:md/role :doc)
+    (:md/bytes 2846)
+    (:md/sha256 "68df9c6a08ed8d660a06ed59dda8767ee3681a8b057fd783fbec19f862b8f53a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-165
+    (:md/path "evidence/2026-09-14-1315-frame443-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1207)
+    (:md/sha256 "24be1e1f91d09d77f2698986b52d70bf1e90ff23c2813d2235fb12206c8b7dcc"))
+
+  (instance :gov/DocumentationArtifact :md/doc-166
+    (:md/path "evidence/2026-09-14-1409-frame438-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 481)
+    (:md/sha256 "556b104c4c1e2300e75c7f7c4a35108675519810743bf3b241edc9a56743c6f2"))
+
+  (instance :gov/DocumentationArtifact :md/doc-167
+    (:md/path "evidence/2026-09-14-1704-frame444-genuine-gate-passed-budget-exhausted.md")
+    (:md/role :doc)
+    (:md/bytes 2845)
+    (:md/sha256 "30c8b1ec4a534eeb482faeb10a4563764dcacebd0deb12f5db82d0630328a873"))
+
+  (instance :gov/DocumentationArtifact :md/doc-168
+    (:md/path "evidence/2026-09-14-1712-falsify16-hypothesis.md")
+    (:md/role :doc)
+    (:md/bytes 1542)
+    (:md/sha256 "b022833fe30f82e634dbc32d79fca00913e96e246499cac0a7b3255ee17aee76"))
+
+  (instance :gov/DocumentationArtifact :md/doc-169
+    (:md/path "evidence/2026-09-14-1712-frame444-genuine-falsify16-registered.md")
+    (:md/role :doc)
+    (:md/bytes 1323)
+    (:md/sha256 "75af53f113bef374b42634fc392616b6697409f08c0a2f314cc707e23dc0832b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-170
+    (:md/path "evidence/2026-09-14-1816-frame445-genuine-lite-nbb-43rd.md")
+    (:md/role :doc)
+    (:md/bytes 2395)
+    (:md/sha256 "99f568eb7b5fc29b3bce1877440092a66b7c91090e4ab54a1231ca625e7ae435"))
+
+  (instance :gov/DocumentationArtifact :md/doc-171
+    (:md/path "evidence/2026-09-14-2010-falsify16-hypothesis-cancel-owner-mismatch-static.md")
+    (:md/role :doc)
+    (:md/bytes 4862)
+    (:md/sha256 "faa4c91281169985698cd467394f7c148edb69378fbfd2de1f255cac6872ff5a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-172
+    (:md/path "evidence/2026-09-14-2105-frame447-genuine-jvm-nbb-suite138.md")
+    (:md/role :doc)
+    (:md/bytes 3056)
+    (:md/sha256 "de16840d06efef35921d5e4b4f1ed87f6644b2d0e2b006719549fcb314163f22"))
+
+  (instance :gov/DocumentationArtifact :md/doc-173
+    (:md/path "evidence/2026-09-14-2320-frame448-static-f16-swap.md")
+    (:md/role :doc)
+    (:md/bytes 2341)
+    (:md/sha256 "345d7b7b11b88a9c2697c4422b51834585c691b7a6683f94e6786f5946dbbc2a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-174
+    (:md/path "evidence/2026-09-15-0113-frame445-genuine-both-runtime-suite138-pass-bench33-red.md")
+    (:md/role :doc)
+    (:md/bytes 2004)
+    (:md/sha256 "40567852fd0f0daef28cce37d54da877682bcd7f3b0e3d6c334d965f469c24b5"))
+
+  (instance :gov/DocumentationArtifact :md/doc-175
+    (:md/path "evidence/2026-09-15-0125-frame449-genuine-f16-argorder-fix-cancelled-172.md")
+    (:md/role :doc)
+    (:md/bytes 2482)
+    (:md/sha256 "a7e95ac13362a84c0fc95ce86397875128ada5e410599499d4bbf8e5796c74bc"))
+
+  (instance :gov/DocumentationArtifact :md/doc-176
+    (:md/path "evidence/2026-09-15-0157-frame450-genuine-gate-passed-terminal-fault-notrun.md")
+    (:md/role :doc)
+    (:md/bytes 1336)
+    (:md/sha256 "4ba621a3427794e9e94ed0667df886af26f924ef87c858edea3ac7651e8fa633"))
+
+  (instance :gov/DocumentationArtifact :md/doc-177
+    (:md/path "evidence/2026-09-15-0220-frame451-genuine-f17-ringowner-cancelled-153767-3xstable.md")
+    (:md/role :doc)
+    (:md/bytes 2886)
+    (:md/sha256 "8406e19c79a8dc766e833c0f68a6a0b8db4baaaa017e5a2d271d96efc821e5a4"))
+
+  (instance :gov/DocumentationArtifact :md/doc-178
+    (:md/path "evidence/2026-09-15-0506-frame452-falsify14-verdict-merkle-aggregate-overflow.md")
+    (:md/role :doc)
+    (:md/bytes 2538)
+    (:md/sha256 "ca1134b287ae349598b913e2cf759fcb7f88bfe3fd27f731e4e68fe04acf303e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-179
+    (:md/path "evidence/2026-09-15-0509-frame436-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1773)
+    (:md/sha256 "f47b478ce51c3c1182621641a3742ef9ce22a5add7ae3dab2d1544364ebcfd93"))
+
+  (instance :gov/DocumentationArtifact :md/doc-180
+    (:md/path "evidence/2026-09-15-0631-frame449-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1654)
+    (:md/sha256 "9444ba6b1a27040191566a50477ef08ee776011f16da24191157a083ba63245e"))
+
+  (instance :gov/DocumentationArtifact :md/doc-181
+    (:md/path "evidence/2026-09-15-0631-frame453-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1574)
+    (:md/sha256 "01b606f7e6769621f16e80d9eeec586f76f144435e3d07bf06867e847c19ba3a"))
+
+  (instance :gov/DocumentationArtifact :md/doc-182
+    (:md/path "evidence/2026-09-15-0631-frame453-pending-log.md")
+    (:md/role :doc)
+    (:md/bytes 393)
+    (:md/sha256 "1292e7aa166ff90b082bd91a4f123767ca1676ff003f21f4841b7350f8b20512"))
+
+  (instance :gov/DocumentationArtifact :md/doc-183
+    (:md/path "evidence/2026-09-15-0830-frame453-genuine-bench-3x-stable-f451-copy.md")
+    (:md/role :doc)
+    (:md/bytes 2435)
+    (:md/sha256 "a5d204aa74b0bbb3002ec807049fb23d629403e1f3485da96b93f86cb07b6bf7"))
+
+  (instance :gov/DocumentationArtifact :md/doc-184
+    (:md/path "evidence/2026-09-15-1116-frame454-genuine-parity-41st-fuzz-34th.md")
+    (:md/role :doc)
+    (:md/bytes 2670)
+    (:md/sha256 "c5d7d781e967233b4e896b6d8e8b4e67f99fda322158db9b46d6a2ce9aa99988"))
+
+  (instance :gov/DocumentationArtifact :md/doc-185
+    (:md/path "evidence/2026-09-15-1317-frame455-genuine-suite45th-bench-3x-stable-2nd.md")
+    (:md/role :doc)
+    (:md/bytes 1892)
+    (:md/sha256 "224cb237cf145f6cbb1e0b197e45dd1d4319548e610a49a5c9ba04b4e88bc69f"))
+
+  (instance :gov/DocumentationArtifact :md/doc-186
+    (:md/path "evidence/2026-09-15-1440-frame456-genuine-suite140-parity42-fuzz35.md")
+    (:md/role :doc)
+    (:md/bytes 2460)
+    (:md/sha256 "a7bc7e8da5190aa031ea8b2cad52192fc8003529c63c88f3eeb11d0d0172e2ab"))
+
+  (instance :gov/DocumentationArtifact :md/doc-187
+    (:md/path "evidence/2026-09-15-1820-frame-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 916)
+    (:md/sha256 "d44d31da2c9a58f0878435264b31f38e83767c1a6d03ed5a119478ce477eadf0"))
+
+  (instance :gov/DocumentationArtifact :md/doc-188
+    (:md/path "evidence/2026-09-15-2009-frame-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 663)
+    (:md/sha256 "f347a5bde4fe7d16cf6f2488165a8017ed2289131462359c8e33d5626423de9b"))
+
+  (instance :gov/DocumentationArtifact :md/doc-189
+    (:md/path "evidence/2026-09-15-2104-frame457-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1314)
+    (:md/sha256 "486255471ebf5e61f40dddb6388bf5b7f5eb9d96c20d336b4396ba3e23a7ecac"))
+
+  (instance :gov/DocumentationArtifact :md/doc-190
+    (:md/path "evidence/2026-09-15-2313-frame457-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1345)
+    (:md/sha256 "e8f98cfaa5e2a7584258a42ae017340772a7933bf2ec1dc60e7b3f6353cfbd03"))
+
+  (instance :gov/DocumentationArtifact :md/doc-191
+    (:md/path "evidence/2026-09-15-maturity-remeasure-skip.md")
+    (:md/role :doc)
+    (:md/bytes 810)
+    (:md/sha256 "9ba82a96ad39e7d8de8e0273f7bb5d9b8e2bc722f37770133c9c3b532bfa8ee1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-192
+    (:md/path "evidence/2026-09-16-0042-frame458-genuine-suite141-parity43-fuzz36.md")
+    (:md/role :doc)
+    (:md/bytes 2966)
+    (:md/sha256 "d43c1b4f0cc0636ac9e82db5432abb73cbbd4fdcaadc2e1fc7daa13661af5f02"))
+
+  (instance :gov/DocumentationArtifact :md/doc-193
+    (:md/path "evidence/2026-09-16-0210-frame460-genuine-suite142-parity44-fuzz37.md")
+    (:md/role :doc)
+    (:md/bytes 3649)
+    (:md/sha256 "1186732cc068df365f1cd183625d784c5913eaddbfed66818411b5097c32fc93"))
+
+  (instance :gov/DocumentationArtifact :md/doc-194
+    (:md/path "evidence/2026-09-16-0510-frame461-genuine-suite143-parity44-fuzz37.md")
+    (:md/role :doc)
+    (:md/bytes 2561)
+    (:md/sha256 "95c02b029d878628e3368c53c532e35d4d89ea3d8066f6d1d5255d9278f42d52"))
+
+  (instance :gov/DocumentationArtifact :md/doc-195
+    (:md/path "evidence/2026-09-16-0511-frame461-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 2031)
+    (:md/sha256 "324fd8288f90c51c5647d2b8c5e3d000fc58ce0dcac760ef8a0b5bdfcc17f3b1"))
+
+  (instance :gov/DocumentationArtifact :md/doc-196
+    (:md/path "evidence/2026-09-16-0615-frame462-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 488)
+    (:md/sha256 "1cc0dd86b358c79bc6b71291d3e268eca1db2dc77f2d807416dc8190f6992dad"))
+
+  (instance :gov/DocumentationArtifact :md/doc-197
+    (:md/path "evidence/2026-09-16-0811-frame463-genuine-gate-passed-budget-exhausted.md")
+    (:md/role :doc)
+    (:md/bytes 1814)
+    (:md/sha256 "fab83cf79d727f25d3dcbddfec772f33fa0b719155469297bdac65d0cec8efcb"))
+
+  (instance :gov/DocumentationArtifact :md/doc-198
+    (:md/path "evidence/2026-09-16-0906-frame464-genuine-suite144-parity45-fuzz38.md")
+    (:md/role :doc)
+    (:md/bytes 1502)
+    (:md/sha256 "02c0c1435a74ee5f30d7b58beacd50ead182e921f4cdd7dad0bf14a2954c9e52"))
+
+  (instance :gov/DocumentationArtifact :md/doc-199
+    (:md/path "evidence/2026-09-16-1111-frame465-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1775)
+    (:md/sha256 "a695a6f4fdc4aa5be817892cf584c858cd91e0963f3ce0430a43104dd93ea95c"))
+
+  (instance :gov/DocumentationArtifact :md/doc-200
+    (:md/path "evidence/2026-09-16-1223-frame466-loadgate-skip.md")
+    (:md/role :doc)
+    (:md/bytes 1810)
+    (:md/sha256 "4d2b0d077b9b2fb13230994f9f2262a9294b71d9700cabf3e0c94997023e6e19"))
+
+)

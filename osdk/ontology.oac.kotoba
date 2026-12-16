@@ -1,0 +1,142 @@
+; Pure Kotoba S-form Companion Ontology for kotoba-lang/torihiki
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology kotoba.lang.torihikiexchange.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :confirmed)
+  (:as-of "2026-12-16")
+  (:authority "kotoba-lang/torihiki")
+  (:iri-base "https://itonami.cloud/ns/torihiki-exchange#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :torihiki-exchange/OrderRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :torihiki-exchange/entityId)
+    (:required [:torihiki-exchange/entityId :torihiki-exchange/orderType :torihiki-exchange/side :torihiki-exchange/quantity :torihiki-exchange/price :torihiki-exchange/status :torihiki-exchange/filledQuantity])
+    (:invariant "filledQuantity <= quantity AND status transitions are monotonic AND cancelled orders have filledQuantity == 0")
+    (:meaning "Enforces that order state transitions follow the deterministic state machine: open -> partially-filled -> filled or open -> cancelled, with"))
+
+  (class :torihiki-exchange/CollateralAccount
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :torihiki-exchange/entityId)
+    (:required [:torihiki-exchange/entityId :torihiki-exchange/accountAddress :torihiki-exchange/availableBalance :torihiki-exchange/cumulativeDeposit :torihiki-exchange/cumulativeWithdrawal :torihiki-exchange/fundingResidueAccum :torihiki-exchange/feesCollectedAccum])
+    (:invariant "availableBalance + lockedBalance == cumulativeDeposit - cumulativeWithdrawal + fundingResidueAccum - feesCollectedAccum - deficitAccum")
+    (:meaning "Guarantees that collateral accounting is conservative: no funds are created or destroyed through trading operations."))
+
+  (class :torihiki-exchange/BridgeSettlement
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :torihiki-exchange/entityId)
+    (:required [:torihiki-exchange/entityId :torihiki-exchange/bridgeType :torihiki-exchange/sourceChain :torihiki-exchange/targetChain :torihiki-exchange/notionalAmount :torihiki-exchange/settledAt :torihiki-exchange/verified])
+    (:invariant "cumulativeDeposit < MAX_I53 AND fundingResidueAccum < MAX_I53 AND feesCollectedAccum < MAX_I53 AND deficitAccum < MAX_I53")
+    (:meaning "Prevents integer overflow in accumulator fields by checking bounds before accumulation, halting on overflow conditions."))
+
+  (class :torihiki-exchange/MaturitySnapshot
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :torihiki-exchange/entityId)
+    (:required [:torihiki-exchange/entityId :torihiki-exchange/snapshotIteration :torihiki-exchange/benchDurationMs :torihiki-exchange/throughputOpsPerSec :torihiki-exchange/invariantsPassed :torihiki-exchange/canonicalBytesHash :torihiki-exchange/measuredAt])
+    (:invariant "sha256(canonicalBytes(snapshot)) == canonicalBytesHash AND restore(snapshot) produces identical state")
+    (:meaning "Ensures that snapshot/restore operations produce byte-identical canonical-bytes, guaranteeing deterministic replay."))
+
+  (class :torihiki-exchange/FalsificationGate
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :torihiki-exchange/entityId)
+    (:required [:torihiki-exchange/entityId :torihiki-exchange/gateName :torihiki-exchange/gateResult :torihiki-exchange/evidenceRef :torihiki-exchange/checkedAt :torihiki-exchange/isBlocking])
+    (:invariant "forall flag in DecentralizationFlag: isActive == true OR description contains 'not yet decentralized'")
+    (:meaning "Enforces that no exchange component may be described as decentralized until all D1-D4 milestones are active."))
+
+  (class :torihiki-exchange/DecentralizationFlag
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :torihiki-exchange/entityId)
+    (:required [:torihiki-exchange/entityId :torihiki-exchange/milestoneId :torihiki-exchange/isActive :torihiki-exchange/description :torihiki-exchange/activatedAt])
+    (:invariant "0 <= offset < ringCapacity AND offset mod ringCapacity == offset")
+    (:meaning "Guarantees that ring buffer offsets used in the order book remain within valid bounds, preventing wrap-around corruption."))
+
+  (relation :torihiki-exchange/orderBelongsToAccount
+    (:from :torihiki-exchange/OrderRecord)
+    (:to :torihiki-exchange/CollateralAccount)
+    (:foreign-key :torihiki-exchange/entityId))
+
+  (relation :torihiki-exchange/settlementReferencesOrder
+    (:from :torihiki-exchange/BridgeSettlement)
+    (:to :torihiki-exchange/OrderRecord)
+    (:foreign-key :torihiki-exchange/entityId))
+
+  (relation :torihiki-exchange/snapshotValidatesGate
+    (:from :torihiki-exchange/MaturitySnapshot)
+    (:to :torihiki-exchange/FalsificationGate)
+    (:foreign-key :torihiki-exchange/entityId))
+
+  (relation :torihiki-exchange/accountSubjectToFlag
+    (:from :torihiki-exchange/CollateralAccount)
+    (:to :torihiki-exchange/DecentralizationFlag)
+    (:foreign-key :torihiki-exchange/entityId))
+
+  (relation :torihiki-exchange/gateBlocksDecentralization
+    (:from :torihiki-exchange/FalsificationGate)
+    (:to :torihiki-exchange/DecentralizationFlag)
+    (:foreign-key :torihiki-exchange/entityId))
+
+  (cross-relation :torihiki-exchange/torihikiExchangeToRepositoryAnchor
+    (:from :torihiki-exchange/OrderRecord)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :torihiki-exchange/repositoryAnchorId))
+
+  (cross-relation :torihiki-exchange/torihikiExchangeToCanonicalParent
+    (:from :torihiki-exchange/OrderRecord)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :torihiki-exchange/canonicalTargetId))
+
+  (action :torihiki-exchange/submit-order
+    (:target :torihiki-exchange/OrderRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Submit a new order to the exchange state machine, validating collateral sufficiency and creating an order record."))
+
+  (action :torihiki-exchange/cancel-order
+    (:target :torihiki-exchange/OrderRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Cancel an open order, returning unfilled quantity back to the collateral account's available balance."))
+
+  (action :torihiki-exchange/settle-bridge
+    (:target :torihiki-exchange/BridgeSettlement)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Execute a bridge settlement between the torihiki engine and an external chain, verifying notional bounds and recording the settlement."))
+
+  (action :torihiki-exchange/run-maturity-snapshot
+    (:target :torihiki-exchange/MaturitySnapshot)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Execute a maturity benchmark run, capturing throughput, invariant checks, and canonical-bytes hash for round-trip verification."))
+
+  (action :torihiki-exchange/evaluate-falsification-gate
+    (:target :torihiki-exchange/FalsificationGate)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Evaluate a falsification condition against current engine state, recording pass/fail/notrun result and linking to evidence."))
+
+  (action :torihiki-exchange/activate-decentralization-milestone
+    (:target :torihiki-exchange/DecentralizationFlag)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a decentralization milestone (D1-D4) as passed, updating the flag state and unblocking dependent gates."))
+
+)
