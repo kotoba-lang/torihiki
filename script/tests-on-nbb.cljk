@@ -49,6 +49,7 @@
             [torihiki.bridge-test]
             [torihiki.commit-test]
             [torihiki.consensus-totality-test]
+            [torihiki.escrow-test]
             [torihiki.evm-interp-test]
             [torihiki.evm-test]
             [torihiki.funding-test]
@@ -212,6 +213,7 @@
               'torihiki.bridge-test
               'torihiki.commit-test
               'torihiki.consensus-totality-test
+              'torihiki.escrow-test
               'torihiki.evm-interp-test
               'torihiki.evm-test
               'torihiki.funding-test
