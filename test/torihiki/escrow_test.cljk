@@ -1,0 +1,92 @@
+(ns torihiki.escrow-test
+  "ctr-x402-v1 refund and dispute as chain state: quorum of the active set,
+  never more than held, frozen while disputed, deadline refund to the payer."
+  (:require [kotoba.test :refer [deftest is testing]]
+            [torihiki.escrow :as esc]))
+
+;; Four operators of equal stake: the supermajority is floor(2n/3)+1 = 3.
+(def operators #{201 202 203 204})
+(defn ctx
+  ([] (ctx operators))
+  ([ops] {:member? (fn [a] (contains? ops a))
+          :quorum? (fn [as] (>= (count (filter ops as)) (inc (quot (* 2 (count ops)) 3))))}))
+
+(def payer 1)
+(def payee 2)
+(def t0 1000)
+(def ev1 (apply str (repeat 64 "a")))
+(def ev2 (apply str (repeat 64 "b")))
+
+(defn run [es ops c]
+  (reduce (fn [s op] (esc/apply-op s op c)) es ops))
+
+(def held (esc/apply-op {} {:op :hold :case-id "k1" :payer payer :payee payee :amount 1000 :ts t0} (ctx)))
+
+(deftest hold-and-release
+  (is (= 1000 (esc/remaining (get-in held [:cases "k1"]))))
+  (testing "only the payer releases, never more than remains"
+    (is (= :not-payer (:refused (esc/step held {:op :release :case-id "k1" :account payee :amount 10} (ctx)))))
+    (is (= :over-remaining (:refused (esc/step held {:op :release :case-id "k1" :account payer :amount 1001} (ctx)))))
+    (let [s (esc/apply-op held {:op :release :case-id "k1" :account payer :amount 1000} (ctx))]
+      (is (= :kessai/kanryo (get-in s [:cases "k1" :state])))))
+  (is (= :case-exists (:refused (esc/step held {:op :hold :case-id "k1" :payer payer :payee payee :amount 5 :ts t0} (ctx)))))
+  (is (= :payer-is-payee (:refused (esc/step {} {:op :hold :case-id "k2" :payer 1 :payee 1 :amount 5 :ts t0} (ctx))))))
+
+(deftest refund-needs-a-quorum-of-the-current-set
+  (let [req {:op :refund-request :case-id "k1" :refund-id "r1" :account payer :amount 300 :ts (+ t0 5)}
+        s (run held [req
+                     {:op :refund-approve :refund-id "r1" :account 201}
+                     {:op :refund-approve :refund-id "r1" :account 202}] (ctx))]
+    (is (= :no-quorum (:refused (esc/step s {:op :refund-execute :refund-id "r1"} (ctx)))) "2 of 4")
+    (is (= :not-an-operator (:refused (esc/step s {:op :refund-approve :refund-id "r1" :account 999} (ctx)))))
+    (is (= :already-approved (:refused (esc/step s {:op :refund-approve :refund-id "r1" :account 201} (ctx)))))
+    (let [s3 (esc/apply-op s {:op :refund-approve :refund-id "r1" :account 203} (ctx))]
+      (testing "an operator that left no longer counts"
+        (is (= :no-quorum (:refused (esc/step s3 {:op :refund-execute :refund-id "r1"} (ctx #{202 203 204 205}))))))
+      (let [done (esc/apply-op s3 {:op :refund-execute :refund-id "r1"} (ctx))
+            c (get-in done [:cases "k1"])]
+        (is (= 300 (:refunded c)))
+        (is (= 700 (esc/remaining c)))
+        (is (= :henkin/jikko-zumi (get-in c [:refunds "r1" :state])))
+        (is (= :not-open (:refused (esc/step done {:op :refund-execute :refund-id "r1"} (ctx)))) "executes once")))
+    (testing "idempotency key"
+      (is (= :replay (:refused (esc/step s req (ctx)))))
+      (is (= :key-reused (:refused (esc/step s (assoc req :amount 301) (ctx))))))
+    (is (= :over-remaining (:refused (esc/step held (assoc req :amount 1001) (ctx)))))
+    (is (= :window-closed (:refused (esc/step held (assoc req :ts (+ t0 (* 31 esc/day-ms))) (ctx)))))
+    (is (= :not-a-party (:refused (esc/step held (assoc req :account 77) (ctx)))))))
+
+(deftest dispute-freezes-and-a-quorum-ruling-splits
+  (let [s (run held [{:op :dispute-open :case-id "k1" :account payer :ts (+ t0 10)}
+                     {:op :dispute-evidence :case-id "k1" :account payer :digest ev1}
+                     {:op :dispute-evidence :case-id "k1" :account payee :digest ev2}] (ctx))]
+    (is (= :kessai/funsou-chu (get-in s [:cases "k1" :state])))
+    (is (= :frozen (:refused (esc/step s {:op :release :case-id "k1" :account payer :amount 1} (ctx)))))
+    (is (= :frozen (:refused (esc/step s {:op :refund-request :case-id "k1" :refund-id "r9" :account payer :amount 1 :ts (+ t0 11)} (ctx)))))
+    (is (= :bad-digest (:refused (esc/step s {:op :dispute-evidence :case-id "k1" :account payer :digest "x"} (ctx)))))
+    (let [p (esc/apply-op s {:op :dispute-propose-ruling :case-id "k1" :account 201 :refund 400} (ctx))
+          ruling (get-in p [:cases "k1" :dispute :ruling])]
+      (is (= [ev1 ev2] (:evidence ruling)))
+      (is (= :other-ruling (:refused (esc/step p {:op :dispute-approve-ruling :case-id "k1" :account 202 :ruling (assoc ruling :refund 999)} (ctx)))))
+      (let [p2 (run p [{:op :dispute-approve-ruling :case-id "k1" :account 202 :ruling ruling}] (ctx))]
+        (is (= :no-quorum (:refused (esc/step p2 {:op :dispute-rule :case-id "k1" :ts (+ t0 20)} (ctx))))))
+      (let [p3 (run p [{:op :dispute-approve-ruling :case-id "k1" :account 202 :ruling ruling}
+                       {:op :dispute-approve-ruling :case-id "k1" :account 203 :ruling ruling}] (ctx))
+            done (esc/apply-op p3 {:op :dispute-rule :case-id "k1" :ts (+ t0 20)} (ctx))
+            c (get-in done [:cases "k1"])]
+        (is (= 400 (:refunded c)))
+        (is (= 600 (:released c)))
+        (is (= :funsou/kaiketsu (get-in c [:dispute :state])))
+        (is (= :kessai/kanryo (:state c)))
+        (is (= [] (esc/invariant-errors done)))))))
+
+(deftest deadline-refunds-in-full-and-withdraw-returns-to-held
+  (let [s (esc/apply-op held {:op :dispute-open :case-id "k1" :account payer :ts t0} (ctx))]
+    (is (= :not-yet (:refused (esc/step s {:op :dispute-expire :case-id "k1" :ts (+ t0 (* 14 esc/day-ms))} (ctx)))))
+    (let [e (esc/apply-op s {:op :dispute-expire :case-id "k1" :ts (+ t0 (* 14 esc/day-ms) 1)} (ctx))
+          c (get-in e [:cases "k1"])]
+      (is (= 1000 (:refunded c)))
+      (is (= :funsou/kigen-henkin (get-in c [:dispute :state]))))
+    (let [w (esc/apply-op s {:op :dispute-withdraw :case-id "k1" :account payer} (ctx))]
+      (is (= :kessai/horyu (get-in w [:cases "k1" :state])))
+      (is (= :not-payer (:refused (esc/step s {:op :dispute-withdraw :case-id "k1" :account payee} (ctx))))))))

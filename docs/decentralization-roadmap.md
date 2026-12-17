@@ -120,6 +120,9 @@ published.
 
 ### D2. Independent operators and a changeable validator set (1–2 months)
 
+Exact design, per-operator keys and accounts, genesis ceremony and the ctr-x402-v1 refund and dispute
+transactions: [`independent-operators-design.md`](independent-operators-design.md) (2026-12-17).
+
 The engine has the pieces: `clearing/bond` with `unbond-delay-blocks`,
 `inga.stake` (permissionless stake-weighted admission, equivocation-only
 slashing). What is missing is wiring and people.

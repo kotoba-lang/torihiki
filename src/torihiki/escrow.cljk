@@ -1,0 +1,291 @@
+(ns torihiki.escrow
+  "Settlement cases with refund and dispute, as chain state (ctr-x402-v1).
+
+  The operation family is the one network-awai-apex `ontology/domains/torihiki.kotoba`
+  (Orca Bot item 1232) declares: `hold`, `release`, `refund-request`,
+  `refund-approve`, `refund-execute`, `refund-withdraw`, `dispute-open`,
+  `dispute-evidence`, `dispute-propose-ruling`, `dispute-approve-ruling`,
+  `dispute-rule`, `dispute-withdraw` and `dispute-expire`. This namespace is the
+  engine half: pure `(state, op) -> state'`, so a replica verifies it by replay.
+  The wiring into `apply-tx*` and the store-door shape gates is the next step
+  (docs/independent-operators-design.md, section 5); nothing here is reachable
+  from a transaction yet.
+
+  ## Who may do what
+
+  - The payer releases; the payer or the payee requests a refund; the payer
+    opens a dispute; the payer or the payee files evidence.
+  - Operators approve: a refund, or a proposed ruling. One operator alone never
+    moves value. `ctx` supplies `:member?` (is this account an operator of the
+    active set) and `:quorum?` (do these approving accounts reach the set's
+    supermajority). On chain these are `torihiki.validators/member-of-account`
+    and `supermajority?`, so the approvals are stake-weighted >2/3 of the
+    active set; with equal stake that is floor(2n/3)+1 of n, the apex rule.
+  - Executing a refund, applying a ruling and expiring a dispute are pure
+    consequences of recorded state: anybody may submit them, and they apply only
+    when their conditions hold.
+
+  ## What moves
+
+  Nothing leaves the case. `:held` is fixed at `hold`; `:released` and
+  `:refunded` only grow and never exceed it. Paying the payee or the payer back
+  out of the chain is the bridge's business (roadmap D3); payout stays disabled
+  and a real refund stays the owner's decision.
+
+  ## Refusals
+
+  Every operation either applies whole or is refused whole. `step` returns
+  `{:state s :refused reason}`; `apply-op` returns only the state, which is the
+  engine's convention (a refused transaction is a no-op)."
+  )
+
+(def ^:const day-ms 86400000)
+
+(def default-rules
+  {;; Refund requests and disputes close 30 days after the hold (design choice,
+   ;; not a legal position; apex Kigen henkin-uketsuke / funsou-uketsuke).
+   :request-window-ms (* 30 day-ms)
+   ;; A ruling must be applied within 14 days of opening; then the remaining
+   ;; amount is refunded in full (apex Kigen saitei-kigen).
+   :ruling-deadline-ms (* 14 day-ms)})
+
+(defn- pos-int? [x] (and (integer? x) (pos? x)))
+(defn- nat-int? [x] (and (integer? x) (not (neg? x))))
+
+(defn remaining
+  "Held amount neither released nor refunded."
+  [c]
+  (- (:held c) (:released c) (:refunded c)))
+
+(defn- disputed? [c]
+  (contains? #{:funsou/kaishi :funsou/saitei-machi} (get-in c [:dispute :state])))
+
+(defn- close-if-done [c]
+  (if (zero? (remaining c)) (assoc c :state :kessai/kanryo) c))
+
+(defn- refused [es reason] {:state es :refused reason})
+(defn- ok [es] {:state es :refused nil})
+
+(defn ruling-of
+  "The value operators approve: the case, what remains, the refund part and
+  every evidence digest. Approving any other value counts for nothing."
+  [case-id c refund]
+  {:case-id case-id
+   :remaining (remaining c)
+   :refund refund
+   :evidence (vec (sort (get-in c [:dispute :evidence] [])))})
+
+(defmulti step*
+  (fn [_es t _ctx] (:op t)))
+
+(defmethod step* :default [es t _] (refused es [:unknown-op (:op t)]))
+
+(defmethod step* :hold
+  [es {:keys [case-id payer payee amount ts]} _]
+  (cond
+    (some? (get-in es [:cases case-id])) (refused es :case-exists)
+    (not (and (some? case-id) (some? payer) (some? payee))) (refused es :bad-shape)
+    (= payer payee) (refused es :payer-is-payee)
+    (not (pos-int? amount)) (refused es :bad-amount)
+    (not (nat-int? ts)) (refused es :bad-ts)
+    :else (ok (assoc-in es [:cases case-id]
+                        {:payer payer :payee payee :held amount :released 0 :refunded 0
+                         :held-at ts :state :kessai/horyu :refunds {} :dispute nil}))))
+
+(defmethod step* :release
+  [es {:keys [case-id account amount]} _]
+  (let [c (get-in es [:cases case-id])]
+    (cond
+      (nil? c) (refused es :no-case)
+      (not= account (:payer c)) (refused es :not-payer)
+      (disputed? c) (refused es :frozen)
+      (not (pos-int? amount)) (refused es :bad-amount)
+      (> amount (remaining c)) (refused es :over-remaining)
+      :else (ok (assoc-in es [:cases case-id]
+                          (close-if-done (update c :released + amount)))))))
+
+(defmethod step* :refund-request
+  [es {:keys [case-id refund-id account amount ts]} {:keys [rules]}]
+  (let [c (get-in es [:cases case-id])
+        req {:case-id case-id :by account :amount amount}
+        prior (get-in es [:refund-ids refund-id])]
+    (cond
+      ;; One idempotency key, one request: a replay is a no-op that reports
+      ;; nothing new; a different request under the same key is refused.
+      (and prior (= prior req)) (refused es :replay)
+      prior (refused es :key-reused)
+      (nil? c) (refused es :no-case)
+      (not (contains? #{(:payer c) (:payee c)} account)) (refused es :not-a-party)
+      (disputed? c) (refused es :frozen)
+      (not (pos-int? amount)) (refused es :bad-amount)
+      (> amount (remaining c)) (refused es :over-remaining)
+      (not (nat-int? ts)) (refused es :bad-ts)
+      (> (- ts (:held-at c)) (:request-window-ms rules)) (refused es :window-closed)
+      :else (ok (-> es
+                    (assoc-in [:refund-ids refund-id] req)
+                    (assoc-in [:cases case-id :refunds refund-id]
+                              {:by account :amount amount :state :henkin/shinsei :approvals #{}}))))))
+
+(defn- refund-of [es refund-id]
+  (when-let [{:keys [case-id]} (get-in es [:refund-ids refund-id])]
+    [case-id (get-in es [:cases case-id :refunds refund-id])]))
+
+(defmethod step* :refund-approve
+  [es {:keys [refund-id account]} {:keys [member?]}]
+  (let [[case-id r] (refund-of es refund-id)]
+    (cond
+      (nil? r) (refused es :no-refund)
+      (not (member? account)) (refused es :not-an-operator)
+      (not= :henkin/shinsei (:state r)) (refused es :not-open)
+      (contains? (:approvals r) account) (refused es :already-approved)
+      :else (ok (update-in es [:cases case-id :refunds refund-id :approvals] conj account)))))
+
+(defmethod step* :refund-execute
+  [es {:keys [refund-id]} {:keys [member? quorum?]}]
+  (let [[case-id r] (refund-of es refund-id)
+        c (get-in es [:cases case-id])
+        ;; Approvals are re-read against the CURRENT set: an operator that has
+        ;; left since it approved no longer counts.
+        counted (set (filter member? (:approvals r)))]
+    (cond
+      (nil? r) (refused es :no-refund)
+      (not= :henkin/shinsei (:state r)) (refused es :not-open)
+      (disputed? c) (refused es :frozen)
+      (not (quorum? counted)) (refused es :no-quorum)
+      (> (:amount r) (remaining c)) (refused es :over-remaining)
+      :else (ok (assoc-in es [:cases case-id]
+                          (-> c
+                              (update :refunded + (:amount r))
+                              (assoc-in [:refunds refund-id :state] :henkin/jikko-zumi)
+                              close-if-done))))))
+
+(defmethod step* :refund-withdraw
+  [es {:keys [refund-id account]} _]
+  (let [[case-id r] (refund-of es refund-id)]
+    (cond
+      (nil? r) (refused es :no-refund)
+      (not= account (:by r)) (refused es :not-requester)
+      (not= :henkin/shinsei (:state r)) (refused es :not-open)
+      :else (ok (assoc-in es [:cases case-id :refunds refund-id :state] :henkin/torisage)))))
+
+(defmethod step* :dispute-open
+  [es {:keys [case-id account ts]} {:keys [rules]}]
+  (let [c (get-in es [:cases case-id])]
+    (cond
+      (nil? c) (refused es :no-case)
+      (not= account (:payer c)) (refused es :not-payer)
+      (disputed? c) (refused es :already-open)
+      (not (pos? (remaining c))) (refused es :nothing-held)
+      (not (nat-int? ts)) (refused es :bad-ts)
+      (> (- ts (:held-at c)) (:request-window-ms rules)) (refused es :window-closed)
+      :else (ok (assoc-in es [:cases case-id]
+                          (assoc c :state :kessai/funsou-chu
+                                 :dispute {:state :funsou/kaishi :opened-at ts :evidence []
+                                           :ruling nil :approvals #{}}))))))
+
+(defmethod step* :dispute-evidence
+  [es {:keys [case-id account digest]} _]
+  (let [c (get-in es [:cases case-id])]
+    (cond
+      (nil? c) (refused es :no-case)
+      (not= :funsou/kaishi (get-in c [:dispute :state])) (refused es :not-collecting)
+      (not (contains? #{(:payer c) (:payee c)} account)) (refused es :not-a-party)
+      (not (and (string? digest) (re-matches #"[0-9a-f]{64}" digest))) (refused es :bad-digest)
+      (some #{digest} (get-in c [:dispute :evidence])) (refused es :duplicate-evidence)
+      :else (ok (update-in es [:cases case-id :dispute :evidence] conj digest)))))
+
+(defmethod step* :dispute-propose-ruling
+  [es {:keys [case-id account refund]} {:keys [member?]}]
+  (let [c (get-in es [:cases case-id])]
+    (cond
+      (nil? c) (refused es :no-case)
+      (not= :funsou/kaishi (get-in c [:dispute :state])) (refused es :not-collecting)
+      (not (member? account)) (refused es :not-an-operator)
+      (not (nat-int? refund)) (refused es :bad-amount)
+      (> refund (remaining c)) (refused es :over-remaining)
+      :else (ok (update-in es [:cases case-id :dispute] assoc
+                           :state :funsou/saitei-machi
+                           :ruling (ruling-of case-id c refund)
+                           :approvals #{account})))))
+
+(defmethod step* :dispute-approve-ruling
+  [es {:keys [case-id account ruling]} {:keys [member?]}]
+  (let [d (get-in es [:cases case-id :dispute])]
+    (cond
+      (nil? d) (refused es :no-dispute)
+      (not= :funsou/saitei-machi (:state d)) (refused es :no-ruling)
+      (not (member? account)) (refused es :not-an-operator)
+      (not= ruling (:ruling d)) (refused es :other-ruling)
+      (contains? (:approvals d) account) (refused es :already-approved)
+      :else (ok (update-in es [:cases case-id :dispute :approvals] conj account)))))
+
+(defmethod step* :dispute-rule
+  [es {:keys [case-id ts]} {:keys [member? quorum? rules]}]
+  (let [c (get-in es [:cases case-id])
+        d (:dispute c)
+        counted (set (filter member? (:approvals d)))]
+    (cond
+      (nil? d) (refused es :no-dispute)
+      (not= :funsou/saitei-machi (:state d)) (refused es :no-ruling)
+      (not (nat-int? ts)) (refused es :bad-ts)
+      (> (- ts (:opened-at d)) (:ruling-deadline-ms rules)) (refused es :past-deadline)
+      ;; The ruling must still describe the case: nothing moved since.
+      (not= (:ruling d) (ruling-of case-id c (:refund (:ruling d)))) (refused es :stale-ruling)
+      (not (quorum? counted)) (refused es :no-quorum)
+      :else (let [r (:refund (:ruling d))
+                  pay (- (remaining c) r)]
+              (ok (assoc-in es [:cases case-id]
+                            (-> c
+                                (update :refunded + r)
+                                (update :released + pay)
+                                (assoc-in [:dispute :state] :funsou/kaiketsu)
+                                close-if-done)))))))
+
+(defmethod step* :dispute-withdraw
+  [es {:keys [case-id account]} _]
+  (let [c (get-in es [:cases case-id])]
+    (cond
+      (nil? c) (refused es :no-case)
+      (not= account (:payer c)) (refused es :not-payer)
+      (not (disputed? c)) (refused es :no-dispute)
+      :else (ok (assoc-in es [:cases case-id]
+                          (-> c
+                              (assoc :state :kessai/horyu)
+                              (assoc-in [:dispute :state] :funsou/torisage)))))))
+
+(defmethod step* :dispute-expire
+  [es {:keys [case-id ts]} {:keys [rules]}]
+  (let [c (get-in es [:cases case-id])
+        d (:dispute c)]
+    (cond
+      (nil? c) (refused es :no-case)
+      (not (disputed? c)) (refused es :no-dispute)
+      (not (nat-int? ts)) (refused es :bad-ts)
+      (<= (- ts (:opened-at d)) (:ruling-deadline-ms rules)) (refused es :not-yet)
+      ;; Past the deadline without an applied ruling: everything still held goes
+      ;; back to the payer. A fallback toward the payer, not a legal position.
+      :else (ok (assoc-in es [:cases case-id]
+                          (-> c
+                              (update :refunded + (remaining c))
+                              (assoc-in [:dispute :state] :funsou/kigen-henkin)
+                              close-if-done))))))
+
+(defn step
+  "Apply one operation. `ctx`: `:member?` (account -> bool), `:quorum?`
+  (set of accounts -> bool), optional `:rules`. Returns `{:state :refused}`."
+  [es t ctx]
+  (let [ctx (update ctx :rules #(merge default-rules %))
+        r (step* (or es {}) t ctx)]
+    (if (:refused r) (assoc r :state (or es {})) r)))
+
+(defn apply-op
+  "The engine convention: the next state, unchanged when refused."
+  [es t ctx]
+  (:state (step es t ctx)))
+
+(defn invariant-errors
+  "Every case keeps released + refunded <= held, never negative."
+  [es]
+  (vec (for [[id c] (:cases es)
+             :when (or (neg? (:released c)) (neg? (:refunded c)) (neg? (remaining c)))]
+         id)))
