@@ -689,6 +689,88 @@
 ;; the transaction is dropped whole and the exchange is returned unchanged.
 ;; Nothing here throws.
 
+(defn- escrow-id-ok?
+  "A ctr-x402-v1 settlement case or refund identifier. Bounded so a malformed
+  identifier cannot become an unbounded state-root key, and restricted to
+  ASCII word characters so both runtimes agree on the same bytes."
+  [v]
+  (and (string? v) (<= 1 (count v) 128) (boolean (re-matches #"[A-Za-z0-9_.:-]+" v))))
+
+(defn- escrow-digest-ok?
+  [v]
+  (and (string? v) (boolean (re-matches #"[0-9a-f]{64}" v))))
+
+(def escrow-tx-kinds
+  "The thirteen ctr-x402-v1 escrow transaction kinds wired from
+  `torihiki.escrow`. The names match the `Sosa` rows in
+  network-awai-apex `ontology/domains/torihiki.kotoba`."
+  #{:escrow-hold :escrow-release :refund-request :refund-approve
+    :refund-execute :refund-withdraw :dispute-open :dispute-evidence
+    :dispute-propose-ruling :dispute-approve-ruling :dispute-rule
+    :dispute-withdraw :dispute-expire})
+
+(defn escrow-tx-shape
+  "nil when an escrow transaction carries the exact ctr-x402-v1 shape,
+  otherwise a keyword from `reasons`. Mirrored at `validate` and
+  `store-tx-shape` so the two doors cannot drift."
+  [t]
+  (let [{:keys [tx account] :as t} t]
+    (cond
+      (not (account-ok? account)) :bad-account
+      (= tx :escrow-hold)
+      (cond
+        (not (escrow-id-ok? (:case-id t))) :missing-field
+        (not (account-ok? (:payee t))) :bad-account
+        (not (int-in? (:amount t) 1 fx/i53-max)) :bad-amount
+        (= account (:payee t)) :bad-account
+        :else nil)
+      (= tx :escrow-release)
+      (cond
+        (not (escrow-id-ok? (:case-id t))) :missing-field
+        (not (int-in? (:amount t) 1 fx/i53-max)) :bad-amount
+        :else nil)
+      (= tx :refund-request)
+      (cond
+        (not (escrow-id-ok? (:case-id t))) :missing-field
+        (not (escrow-id-ok? (:refund-id t))) :missing-field
+        (not (int-in? (:amount t) 1 fx/i53-max)) :bad-amount
+        :else nil)
+      (= tx :refund-approve)
+      (if (escrow-id-ok? (:refund-id t)) nil :missing-field)
+      (= tx :refund-execute)
+      (if (escrow-id-ok? (:refund-id t)) nil :missing-field)
+      (= tx :refund-withdraw)
+      (if (escrow-id-ok? (:refund-id t)) nil :missing-field)
+      (= tx :dispute-open)
+      (if (escrow-id-ok? (:case-id t)) nil :missing-field)
+      (= tx :dispute-evidence)
+      (cond
+        (not (escrow-id-ok? (:case-id t))) :missing-field
+        (not (escrow-digest-ok? (:digest t))) :missing-field
+        :else nil)
+      (= tx :dispute-propose-ruling)
+      (cond
+        (not (escrow-id-ok? (:case-id t))) :missing-field
+        (not (int-in? (:refund t) 0 fx/i53-max)) :bad-amount
+        :else nil)
+      (= tx :dispute-approve-ruling)
+      (cond
+        (not (escrow-id-ok? (:case-id t))) :missing-field
+        (not (map? (:ruling t))) :missing-field
+        (not (escrow-id-ok? (get-in t [:ruling :case-id]))) :missing-field
+        (not (int-in? (get-in t [:ruling :remaining]) 0 fx/i53-max)) :bad-amount
+        (not (int-in? (get-in t [:ruling :refund]) 0 fx/i53-max)) :bad-amount
+        (not (vector? (:evidence (:ruling t)))) :missing-field
+        (not (every? escrow-digest-ok? (:evidence (:ruling t)))) :missing-field
+        :else nil)
+      (= tx :dispute-rule)
+      (if (escrow-id-ok? (:case-id t)) nil :missing-field)
+      (= tx :dispute-withdraw)
+      (if (escrow-id-ok? (:case-id t)) nil :missing-field)
+      (= tx :dispute-expire)
+      (if (escrow-id-ok? (:case-id t)) nil :missing-field)
+      :else :unknown-tx)))
+
 (defn store-tx-shape
   "nil when this transaction may store, otherwise its `reasons` keyword.
 
@@ -999,6 +1081,12 @@
       (not (int-in? (:view t) fx/i53-min fx/i53-max)) :missing-field
       (not (every? #(string? (get t %)) [:hash-a :sig-a :hash-b :sig-b])) :missing-field
       :else nil)
+
+    (:escrow-hold :escrow-release :refund-request :refund-approve
+     :refund-execute :refund-withdraw :dispute-open :dispute-evidence
+     :dispute-propose-ruling :dispute-approve-ruling :dispute-rule
+     :dispute-withdraw :dispute-expire)
+    (escrow-tx-shape t)
 
     nil))
 
@@ -1632,6 +1720,12 @@
       (not (int-in? (:view t) fx/i53-min fx/i53-max)) :missing-field
       (not (every? #(string? (get t %)) [:hash-a :sig-a :hash-b :sig-b])) :missing-field
       :else nil)
+
+    (:escrow-hold :escrow-release :refund-request :refund-approve
+     :refund-execute :refund-withdraw :dispute-open :dispute-evidence
+     :dispute-propose-ruling :dispute-approve-ruling :dispute-rule
+     :dispute-withdraw :dispute-expire)
+    (escrow-tx-shape t)
 
     :unknown-tx))
 

@@ -50,6 +50,7 @@
             [torihiki.commit-test]
             [torihiki.consensus-totality-test]
             [torihiki.escrow-test]
+            [torihiki.escrow-wiring-test]
             [torihiki.evm-interp-test]
             [torihiki.evm-test]
             [torihiki.funding-test]
@@ -179,7 +180,11 @@
 ;; list is now every `test/torihiki/*_test.cljk`, and 38 is the count that
 ;; equality demands. The constant stays hard so a classpath that drops more
 ;; namespaces still exits 2.
-(def ^:private expected-namespaces 38)
+;; The floor is 40, not 38: `torihiki.escrow-wiring-test` joined the suite
+;; with the ctr-x402-v1 escrow transaction wiring (shape doors, collateral
+;; moves inside the chain, root commitment, snapshot round-trip), and the
+;; runner list already carried one more namespace than the old floor named.
+(def ^:private expected-namespaces 40)
 (defonce ^:private ns-seen (atom 0))
 
 (defmethod ct/report [::ct/default :begin-test-ns] [_] (swap! ns-seen inc))
@@ -214,6 +219,7 @@
               'torihiki.commit-test
               'torihiki.consensus-totality-test
               'torihiki.escrow-test
+              'torihiki.escrow-wiring-test
               'torihiki.evm-interp-test
               'torihiki.evm-test
               'torihiki.funding-test
