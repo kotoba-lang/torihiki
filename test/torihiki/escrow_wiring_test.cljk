@@ -1,0 +1,153 @@
+(ns torihiki.escrow-wiring-test
+  "ctr-x402-v1 escrow wired into transaction execution: the shape doors,
+  the collateral moves inside the chain, the root commitment, and the
+  totality pins. All keys here are generated test values; no real key
+  or real money is involved."
+  (:require [kotoba.test :refer [deftest is testing]]
+            [torihiki.fixed :as fx]
+            [torihiki.clearing :as cl]
+            [torihiki.api :as api]
+            [torihiki.escrow :as esc]
+            [torihiki.snapshot :as snap]
+            [torihiki.validators :as vals]
+            [torihiki.state :as st]))
+
+(def mkt (cl/market {:id 1 :max-leverage 40 :tick 1 :lot 1}))
+
+(def genesis
+  (vec (for [[i w] (map-indexed vector ["w1" "w2" "w3" "w4"])]
+         {:witness w :pubkey (str "key-" w) :account (+ 100 i)})))
+
+(def ev1 (apply str (repeat 64 "a")))
+(def ev2 (apply str (repeat 64 "b")))
+
+(defn- chain
+  "Four genesis validators (operators 100..103, equal stake), payer 1 and
+  payee 2 funded. Epochs of 1000 blocks so the set is stable."
+  []
+  (let [ex (st/new-exchange {:market mkt
+                             :book-opts {:n-levels 64 :cap 1024 :ev-cap 1024}
+                             :validators {:genesis genesis :epoch-length 1000
+                                          :min-stake 1 :max-validators 5}})]
+    (reduce (fn [e a]
+              (-> e
+                  (st/apply-tx {:tx :deposit :account a :amount 1000000})
+                  (st/apply-tx {:tx :bond :account a :validator a :amount 1000})))
+            ex [100 101 102 103])
+    (reduce (fn [e a] (st/apply-tx e {:tx :deposit :account a :amount 1000000}))
+            ex [1 2])))
+
+(defn- block
+  ([ex height ts txs] (st/apply-block ex {:height height :ts ts :txs txs})))
+
+(def ^:private ood (inc fx/i53-max))
+
+(defn- applied
+  [ex tx]
+  (try (st/apply-tx ex tx)
+       (catch #?(:clj Exception :cljs js/Error) _ ::threw)))
+
+(defn- collateral [ex a] (get-in ex [:clearing :accounts a :collateral] 0))
+
+(deftest escrow-hold-moves-free-collateral-into-the-case
+  (let [ex (chain)
+        ex' (block ex 1 1000 [{:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 5000}])]
+    (is (= 5000 (get-in ex' [:escrow :cases "c1" :held])))
+    (is (= 995000 (collateral ex' 1))
+        "the payer's free collateral moved into the case")
+    (is (= 1000000 (collateral ex' 2)) "the payee is not paid at hold")
+    (is (empty? (:rejected ex')))
+    (testing "appears in the canonical leaves"
+      (is (some #(= "10:01:c1" (:id %)) (st/canonical-leaves ex'))))
+    (testing "a hold beyond free collateral is refused whole"
+      (let [ex2 (block ex 1 1000 [{:tx :escrow-hold :account 1 :case-id "c2" :payee 2 :amount 2000000}])]
+        (is (= 1000000 (collateral ex2 1)))
+        (is (nil? (get-in ex2 [:escrow :cases "c2"])))))))
+
+(deftest escrow-release-credits-the-payee-inside-the-chain
+  (let [ex (block (chain) 1 1000 [{:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 5000}])
+        ex' (block ex 2 2000 [{:tx :escrow-release :account 1 :case-id "c1" :amount 5000}])]
+    (is (= 1005000 (collateral ex' 2)))
+    (is (= :kessai/kanryo (get-in ex' [:escrow :cases "c1" :state])))
+    (is (empty? (esc/invariant-errors (:escrow ex'))))))
+
+(deftest refund-flow-needs-a-quorum-of-current-operators
+  (let [ex (block (chain) 1 1000 [{:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 5000}])
+        ex (block ex 2 2000 [{:tx :refund-request :account 1 :case-id "c1" :refund-id "r1" :amount 2000}])
+        ex (block ex 3 3000 [{:tx :refund-approve :account 100 :refund-id "r1"}
+                             {:tx :refund-approve :account 101 :refund-id "r1"}])
+        early (block ex 4 4000 [{:tx :refund-execute :account 9 :refund-id "r1"}])]
+    (is (= 995000 (collateral early 1)) "2 of 4 approvals do not execute")
+    (let [ex (block ex 5 5000 [{:tx :refund-approve :account 102 :refund-id "r1"}])
+          ex (block ex 6 6000 [{:tx :refund-execute :account 9 :refund-id "r1"}])]
+      (is (= 997000 (collateral ex 1)) "the refund part returns to the payer")
+      (is (= 2000 (get-in ex [:escrow :cases "c1" :refunded])))
+      (is (empty? (esc/invariant-errors (:escrow ex)))))))
+
+(deftest dispute-ruling-splits-and-expire-refunds-in-full
+  (testing "quorum ruling"
+    (let [ex (block (chain) 1 1000 [{:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 5000}])
+          ex (block ex 2 2000 [{:tx :dispute-open :account 1 :case-id "c1"}
+                               {:tx :dispute-evidence :account 1 :case-id "c1" :digest ev1}
+                               {:tx :dispute-evidence :account 2 :case-id "c1" :digest ev2}])
+          ex (block ex 3 3000 [{:tx :dispute-propose-ruling :account 100 :case-id "c1" :refund 2000}])
+          ruling (get-in ex [:escrow :cases "c1" :dispute :ruling])
+          ex (block ex 4 4000 [{:tx :dispute-approve-ruling :account 101 :case-id "c1" :ruling ruling}
+                               {:tx :dispute-approve-ruling :account 102 :case-id "c1" :ruling ruling}])
+          ex (block ex 5 5000 [{:tx :dispute-rule :account 9 :case-id "c1"}])]
+      (is (= 997000 (collateral ex 1)) "refund part to the payer")
+      (is (= 1003000 (collateral ex 2)) "released part to the payee")
+      (is (empty? (esc/invariant-errors (:escrow ex))))))
+  (testing "deadline expiry"
+    (let [ex (block (chain) 1 1000 [{:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 5000}])
+          ex (block ex 2 2000 [{:tx :dispute-open :account 1 :case-id "c1"}])
+          ex (block ex 3 (+ 2000 (* 15 esc/day-ms)) [{:tx :dispute-expire :account 9 :case-id "c1"}])]
+      (is (= 1000000 (collateral ex 1)) "everything still held returns to the payer")
+      (is (empty? (esc/invariant-errors (:escrow ex)))))))
+
+(deftest escrow-shape-doors-agree
+  (let [ex (chain)]
+    (doseq [[label t expect]
+            [["hold: string case" {:tx :escrow-hold :account 1 :case-id 5 :payee 2 :amount 10} :missing-field]
+             ["hold: empty case" {:tx :escrow-hold :account 1 :case-id "" :payee 2 :amount 10} :missing-field]
+             ["hold: bad amount" {:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 0} :bad-amount]
+             ["hold: fractional amount" {:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 2.5} :bad-amount]
+             ["hold: ood amount" {:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount ood} :bad-amount]
+             ["release: nil account" {:tx :escrow-release :account nil :case-id "c1" :amount 10} :bad-account]
+             ["refund-request: missing refund id" {:tx :refund-request :account 1 :case-id "c1" :amount 10} :missing-field]
+             ["evidence: bad digest" {:tx :dispute-evidence :account 1 :case-id "c1" :digest "x"} :missing-field]
+             ["propose: fractional refund" {:tx :dispute-propose-ruling :account 100 :case-id "c1" :refund 1.5} :bad-amount]
+             ["approve-ruling: malformed ruling" {:tx :dispute-approve-ruling :account 100 :case-id "c1" :ruling {:case-id "c1"}} :bad-amount]]]
+      (testing label
+        (is (= expect (api/validate ex t)) "validate door")
+        (is (= expect (api/store-tx-shape ex t)) "engine door")))))
+
+(deftest escrow-transactions-are-total
+  (doseq [[label tx] [["hold: string amount" {:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount "5"}]
+                      ["release: nil case" {:tx :escrow-release :account 1 :case-id nil :amount 5}]
+                      ["refund-approve: ood id shape" {:tx :refund-approve :account 100 :refund-id 5}]
+                      ["evidence: nil digest" {:tx :dispute-evidence :account 1 :case-id "c1" :digest nil}]
+                      ["rule: fractional case" {:tx :dispute-rule :account 9 :case-id 2.5}]
+                      ["expire: ood refund" {:tx :dispute-expire :account 9 :case-id ood}]
+                      ["unknown case release" {:tx :escrow-release :account 1 :case-id "nope" :amount 5}]
+                      ["unknown refund execute" {:tx :refund-execute :account 9 :refund-id "nope"}]]]
+    (testing label
+      (let [ex (chain)
+            ex' (applied ex tx)]
+        (is (not= ::threw ex') "apply-tx must answer, not throw")
+        (when (not= ::threw ex')
+          (is (= 1000000 (collateral ex' 1)) "payer collateral untouched")
+          (is (empty? (esc/invariant-errors (:escrow ex')))))))))
+
+(deftest the-escrow-is-in-the-snapshot-round-trip
+  (let [ex (block (chain) 1 1000 [{:tx :escrow-hold :account 1 :case-id "c1" :payee 2 :amount 5000}])
+        ex (block ex 2 2000 [{:tx :refund-request :account 1 :case-id "c1" :refund-id "r1" :amount 100}])
+        r (-> ex snap/capture snap/write-string snap/read-string* snap/restore)]
+    (is (= (st/state-root ex) (st/state-root r)))
+    (is (= (get-in ex [:escrow :cases "c1"]) (get-in r [:escrow :cases "c1"])))))
+
+(deftest a-chain-with-no-escrow-encodes-as-before
+  (let [ex (chain)]
+    (is (not-any? #(re-find #"^10" (:id %)) (st/canonical-leaves ex))
+        "empty escrow means absent from the root")))
+

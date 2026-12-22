@@ -36,6 +36,7 @@
             [torihiki.principal :as pr]
             [torihiki.validators :as vals]
             [torihiki.governance :as gov]
+            [torihiki.escrow :as esc]
             [kotoba.lang.text :as str]
             [torihiki.keccak :as kc]
             [kotoba.bytes :as b]
@@ -169,6 +170,9 @@
      ;; because a replica that numbered the next one differently would fork.
      :withdrawals {}
      :withdraw-seq 0
+     ;; ctr-x402-v1 settlement cases. Empty is absent from the root (see
+     ;; `escrow-leaves`); the first hold brings the section into being.
+     :escrow {}
      :height 0
      :ts 0}
     ;; The validator set, when the chain is configured with one
@@ -1047,6 +1051,149 @@
   (if (api/store-tx-shape ex t)
     ex
     (update ex :clearing cl/collect-unbonded account (:height ex 0))))
+
+;; ── ctr-x402-v1 escrow (torihiki.escrow) ────────────────────────────────────
+;;
+;; One settlement case per hold. The case state machine (`torihiki.escrow`)
+;; decides every transition; this section moves collateral inside the chain
+;; to match. Nothing leaves the chain here: release, refund and ruling
+;; credit the payee or the payer from the case, and payout to an external
+;; rail stays disabled (roadmap D3).
+;;
+;; :escrow-hold moves the held amount out of the payer's free collateral
+;; into the case. A shortfall refuses the hold whole: the case is not
+;; created and no collateral moves.
+
+(defn- escrow-ctx [ex]
+  {:member? #(some? (vals/member-of-account ex %))
+   :quorum? #(vals/supermajority? ex %)
+   :ts (:ts ex 0)})
+
+(defn- escrow-op-of [t account ts]
+  (case (:tx t)
+    :escrow-hold {:op :hold :case-id (:case-id t) :payer account
+                  :payee (:payee t) :amount (:amount t) :ts ts}
+    :escrow-release {:op :release :case-id (:case-id t) :account account
+                     :amount (:amount t)}
+    :refund-request {:op :refund-request :case-id (:case-id t)
+                     :refund-id (:refund-id t) :account account
+                     :amount (:amount t) :ts ts}
+    :refund-approve {:op :refund-approve :refund-id (:refund-id t) :account account}
+    :refund-execute {:op :refund-execute :refund-id (:refund-id t)}
+    :refund-withdraw {:op :refund-withdraw :refund-id (:refund-id t) :account account}
+    :dispute-open {:op :dispute-open :case-id (:case-id t) :account account :ts ts}
+    :dispute-evidence {:op :dispute-evidence :case-id (:case-id t) :account account
+                       :digest (:digest t)}
+    :dispute-propose-ruling {:op :dispute-propose-ruling :case-id (:case-id t)
+                             :account account :refund (:refund t)}
+    :dispute-approve-ruling {:op :dispute-approve-ruling :case-id (:case-id t)
+                             :account account :ruling (:ruling t)}
+    :dispute-rule {:op :dispute-rule :case-id (:case-id t) :ts ts}
+    :dispute-withdraw {:op :dispute-withdraw :case-id (:case-id t) :account account}
+    :dispute-expire {:op :dispute-expire :case-id (:case-id t) :ts ts}))
+
+(defn- escrow-credit-case
+  "Apply an escrow op, crediting collateral inside the chain when value
+  leaves the case. `credit-of` maps the before/after case pair to a
+  [account amount] credit. A refused op (state unchanged) moves nothing."
+  [ex t credit-of]
+  (let [es (or (:escrow ex) {})
+        ctx (escrow-ctx ex)
+        op (escrow-op-of t (:account t) (:ts ex 0))
+        es' (esc/apply-op es op ctx)]
+    (if (= es' es)
+      ex
+      (let [case-id (or (:case-id op) (get-in es [:refund-ids (:refund-id op) :case-id]))
+            before (get-in es [:cases case-id])
+            after (get-in es' [:cases case-id])
+            credit (credit-of before after)]
+        (cond-> (assoc ex :escrow es')
+          (and credit (pos? (second credit)))
+          (update :clearing cl/deposit (first credit) (second credit)))))))
+
+(defmethod apply-tx* :escrow-hold
+  [ex {:keys [account amount] :as t}]
+  (if (api/store-tx-shape ex t)
+    ex
+    (let [es (or (:escrow ex) {})
+          op (escrow-op-of t account (:ts ex 0))
+          res (esc/step es op (escrow-ctx ex))]
+      (if (:refused res)
+        ex
+        (if (< (om/free-collateral ex account) amount)
+          ex
+          (-> ex
+              (assoc :escrow (:state res))
+              (update :clearing cl/withdraw account amount
+                      (om/free-collateral ex account))))))))
+
+(defmethod apply-tx* :escrow-release
+  [ex t]
+  (if (api/store-tx-shape ex t)
+    ex
+    (escrow-credit-case ex t (fn [before after] [(:payee after) (- (:released after) (:released before))]))))
+
+(defmethod apply-tx* :refund-request
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :refund-approve
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :refund-execute
+  [ex {:keys [refund-id] :as t}]
+  (if (api/store-tx-shape ex t)
+    ex
+    (let [es (or (:escrow ex) {})]
+      (escrow-credit-case ex t (fn [before after]
+                                 [(:payer after) (- (:refunded after) (:refunded before))])))))
+
+(defmethod apply-tx* :refund-withdraw
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :dispute-open
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :dispute-evidence
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :dispute-propose-ruling
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :dispute-approve-ruling
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :dispute-rule
+  [ex {:keys [case-id] :as t}]
+  (if (api/store-tx-shape ex t)
+    ex
+    (let [es (or (:escrow ex) {})
+          before (get-in es [:cases case-id])
+          es' (esc/apply-op es (escrow-op-of t (:account t) (:ts ex 0)) (escrow-ctx ex))]
+      (if (= es' es)
+        ex
+        (let [after (get-in es' [:cases case-id])
+              refund-part (- (:refunded after) (:refunded before))
+              release-part (- (:released after) (:released before))]
+          (cond-> (assoc ex :escrow es')
+            (pos? refund-part) (update :clearing cl/deposit (:payer after) refund-part)
+            (pos? release-part) (update :clearing cl/deposit (:payee after) release-part)))))))
+
+(defmethod apply-tx* :dispute-withdraw
+  [ex t]
+  (if (api/store-tx-shape ex t) ex (escrow-credit-case ex t (fn [_ _] nil))))
+
+(defmethod apply-tx* :dispute-expire
+  [ex t]
+  (if (api/store-tx-shape ex t)
+    ex
+    (escrow-credit-case ex t (fn [before after] [(:payer after) (- (:refunded after) (:refunded before))]))))
 
 ;; ── the validator set (torihiki.validators) ─────────────────────────────────
 ;;
@@ -2344,6 +2491,67 @@
 
 (def ^:const enc-tag-evm 22)
 
+(def ^:const enc-tag-escrow 24)
+
+(defn- escrow-state-code [c]
+  (case (get-in c [:dispute :state])
+    :funsou/kaishi 1
+    :funsou/saitei-machi 2
+    :funsou/kaiketsu 3
+    :funsou/torisage 4
+    :funsou/kigen-henkin 5
+    0))
+
+(defn- encode-escrow-case
+  "One ctr-x402-v1 settlement case. Every field that decides a later
+  transition is in the preimage: parties, held/released/refunded amounts,
+  held-at, case state, refund requests with approvals, and the dispute
+  with its evidence digests, ruling and approvals. Sorted wherever a map
+  or set is folded, so insertion history cannot change the root."
+  [case-id c]
+  (let [refunds (sort-by key (:refunds c {}))
+        dispute (:dispute c)
+        ruling (:ruling dispute)]
+    (-> (enc-string case-id)
+        (into (enc-ints [enc-tag-escrow (:payer c 0) (:payee c 0) (:held c 0)
+                         (:released c 0) (:refunded c 0) (:held-at c 0)
+                         (if (= :kessai/kanryo (:state c)) 1 0)
+                         (if (= :kessai/funsou-chu (:state c)) 2 0)
+                         (count refunds)]))
+        (into (mapcat (fn [[refund-id r]]
+                        (-> (enc-string refund-id)
+                            (into (enc-ints [enc-tag-escrow (:by r 0) (:amount r 0)
+                                             (if (= :henkin/jikko-zumi (:state r)) 1 0)
+                                             (if (= :henkin/torisage (:state r)) 2 0)
+                                             (count (:approvals r))]))
+                            (into (mapcat enc-int (sort (:approvals r))))))
+                      refunds))
+        (into (enc-ints [enc-tag-escrow (escrow-state-code c)
+                         (or (:opened-at dispute) 0)
+                         (count (:evidence dispute []))
+                         (if ruling 1 0)
+                         (or (:remaining ruling) 0)
+                         (or (:refund ruling) 0)
+                         (count (:evidence ruling []))
+                         (count (:approvals dispute))]))
+        (into (mapcat enc-string (sort (:evidence dispute []))))
+        (into (mapcat enc-string (sort (:evidence ruling []))))
+        (into (mapcat enc-int (sort (:approvals dispute)))))))
+
+(defn- escrow-leaves
+  "Section 10. Empty means absent, like 07 and 08: a chain with no
+  settlement case encodes exactly as it did before."
+  [ex]
+  (let [es (:escrow ex)
+        cases (:cases es)
+        refund-ids (:refund-ids es)]
+    (when (seq cases)
+      (cons
+       {:id "10:00" :bytes (enc-ints [enc-tag-escrow (count cases) (count refund-ids)])}
+       (for [case-id (sort (keys cases))]
+         {:id (str "10:01:" case-id)
+          :bytes (encode-escrow-case case-id (get cases case-id))})))))
+
 (defn- encode-evm
   "One deployed contract: where it lives, who put it there, and its code.
 
@@ -2899,6 +3107,9 @@
            (for [addr (sort (keys cs))]
              {:id (str "08:01:" addr)
               :bytes (encode-evm addr (get cs addr))}))))
+      ;; ctr-x402-v1 settlement cases. Empty means absent (see
+      ;; `escrow-leaves`): a chain with no hold encodes exactly as before.
+      (escrow-leaves ex)
       (validator-leaves ex)))))
 
 (defn canonical-bytes
