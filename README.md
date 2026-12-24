@@ -651,6 +651,19 @@ quantities are a cache derived from the books (outside the root, rebuilt on
 restore, kept from the queues rather than the block's fill buffer), so a
 version-1 chain's state and roots are unchanged.
 
+### Version 5: a market can close
+
+From version 5 (`torihiki.session`) a market may carry a `:class` (crypto, fx,
+equity, commodity), a `:status` (trading, halted) and weekly `:session` hours in
+UTC minutes, set by `:list-market` and `:amend-market` and committed to the
+root. While a market is not trading, orders, scale ladders, TWAPs and funding
+are refused (`:market-closed`, code 25), and triggers, TWAP slices and
+liquidations wait. Cancels work, and so does an amend that only shrinks an
+order. The oracle keeps moving the mark; the first block that trades again
+liquidates whoever the gap left short, and a loss beyond the collateral follows
+the same path as any other bad debt. Dividends, splits, per-currency interest
+and daylight saving are not modelled.
+
 ## The bridge: collateral that came from somewhere
 
 Roadmap D3. `contracts/src/TorihikiBridge.sol` (Foundry, `cd contracts && forge test`)
