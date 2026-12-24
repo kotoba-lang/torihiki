@@ -1,0 +1,92 @@
+(ns torihiki.session
+  "When a market trades: its class, a halt, and weekly trading hours.
+
+  A crypto perp never closes. A currency pair, a share or a commodity does,
+  and all of them can be halted. From protocol version 5 a market's spec may
+  carry three more fields, set by `:list-market` and changed by
+  `:amend-market`:
+
+    `:class`    \"crypto\" \"fx\" \"equity\" \"commodity\"
+    `:status`   \"trading\" \"halted\"
+    `:session`  weekly hours, `[[open close] ...]` in MINUTES since Monday
+                00:00 UTC; sorted, not touching, open inclusive and close
+                exclusive. `[]` is always open. Hours that cross the end of
+                the week are two windows.
+
+  Absent means crypto, trading, always open: what every market is today.
+
+  While a market is not trading nothing in it matches and nothing is charged:
+  no new order, no trigger, no TWAP slice, no liquidation, no funding. What
+  still works is getting OUT of the way: cancel, cancel-all, and an amend that
+  only makes an order smaller. The oracle keeps moving the mark, so margin and
+  withdrawals see the current price, and the first block that trades again
+  liquidates whoever the gap left short.
+
+  The clock is the block's `:ts` in milliseconds, the only one every replica
+  shares. Daylight saving is not modelled: whoever sets the hours amends them.
+  Not modelled either: dividends, splits, and an interest rate per currency."
+  (:require [torihiki.fixed :as fx]
+            [torihiki.governance :as gov]))
+
+(def ^:const version "The protocol version these rules take effect at." 5)
+
+(defn active? [ex] (>= (gov/active-version ex) version))
+
+(def ^:const week-minutes 10080)
+(def ^:const max-windows 14)
+
+(def fields [:class :status :session])
+(def ^:private class-codes {"crypto" 1 "fx" 2 "equity" 3 "commodity" 4})
+(def ^:private status-codes {"trading" 1 "halted" 2})
+
+(defn- minute? [v] (and (integer? v) (fx/in-domain? v) (<= 0 v week-minutes)))
+
+(defn- windows-ok? [ws]
+  (and (vector? ws)
+       (<= (count ws) max-windows)
+       (every? #(and (vector? %) (= 2 (count %)) (every? minute? %)
+                     (< (first %) (second %)))
+               ws)
+       ;; Sorted with a gap, so one timetable has one spelling and one root.
+       (every? (fn [[a b]] (< (second a) (first b))) (partition 2 1 ws))))
+
+(defn spec-ok?
+  "Whether the three fields, where present, are shaped as above. Present with
+  nil is garbage, not absence."
+  [spec]
+  (and (or (not (contains? spec :class)) (contains? class-codes (:class spec)))
+       (or (not (contains? spec :status)) (contains? status-codes (:status spec)))
+       (or (not (contains? spec :session)) (windows-ok? (:session spec)))))
+
+(defn minute-of-week
+  "Minutes since Monday 00:00 UTC at `ts` ms. 1970-01-01 was a Thursday."
+  [ts]
+  (mod (+ (quot (- ts (mod ts 60000)) 60000) (* 3 1440)) week-minutes))
+
+(defn trading?
+  "Whether `market` matches orders in the current block. Always, below version 5."
+  [ex market]
+  (or (not (active? ex))
+      (let [{:keys [status session]} (get-in ex [:markets market])]
+        (and (not= "halted" status)
+             (or (empty? session)
+                 (let [m (minute-of-week (:ts ex 0))]
+                   (boolean (some (fn [[open close]] (and (<= open m) (< m close)))
+                                  session))))))))
+
+(defn forget
+  "Drop the three fields from every market. Run once, at the block version 5
+  starts: until then the door stored them unread and unjudged, and outside the
+  state root."
+  [ex]
+  (update ex :markets
+          (fn [ms] (reduce-kv (fn [m k spec] (assoc m k (apply dissoc spec fields))) ms ms))))
+
+(defn code
+  "The fields as integers for the state root: class, status, the number of
+  windows, then each window."
+  [spec]
+  (into [(get class-codes (:class spec) 1)
+         (get status-codes (:status spec) 1)
+         (count (:session spec))]
+        cat (:session spec)))

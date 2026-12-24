@@ -70,6 +70,7 @@
             [torihiki.overflow-gates-test]
             [torihiki.principal-test]
             [torihiki.schedule-totality-test]
+            [torihiki.session-test]
             [torihiki.settlement-test]
             [torihiki.slab-full-test]
             [torihiki.snapshot-test]
@@ -184,7 +185,8 @@
 ;; with the ctr-x402-v1 escrow transaction wiring (shape doors, collateral
 ;; moves inside the chain, root commitment, snapshot round-trip), and the
 ;; runner list already carried one more namespace than the old floor named.
-(def ^:private expected-namespaces 40)
+;; The floor is 41, not 40: `torihiki.session-test` (protocol version 5).
+(def ^:private expected-namespaces 41)
 (defonce ^:private ns-seen (atom 0))
 
 (defmethod ct/report [::ct/default :begin-test-ns] [_] (swap! ns-seen inc))
@@ -239,6 +241,7 @@
               'torihiki.overflow-gates-test
               'torihiki.principal-test
               'torihiki.schedule-totality-test
+              'torihiki.session-test
               'torihiki.settlement-test
               'torihiki.slab-full-test
               'torihiki.snapshot-test

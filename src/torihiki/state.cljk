@@ -38,6 +38,7 @@
             [torihiki.governance :as gov]
             [torihiki.escrow :as esc]
             [kotoba.lang.text :as str]
+            [torihiki.session :as ses]
             [torihiki.keccak :as kc]
             [kotoba.bytes :as b]
             [kotoba.bytes.sha256 :as sha]
@@ -650,7 +651,9 @@
   ;; be applied is dropped WHOLE — no throw, no truncation, no resting
   ;; half-order (see `torihiki.api/order-tx-shape`; refusals are no-ops with
   ;; reasons from `torihiki.api/reasons`).
-  (if (api/order-tx-shape ex t)
+  ;; Nor is one for a market that is halted or closed: TWAP slices, scale
+  ;; rungs and amends reach this without passing through validation.
+  (if (or (api/order-tx-shape ex t) (not (ses/trading? ex market)))
     ex
     (let [reduce-only? (pos? (bit-and flags bk/flag-reduce-only))
           ;; Reduce-only is clamped, not rejected: a trader closing a position
@@ -989,7 +992,7 @@
         {dead true live false} (group-by (fn [[_ t]] (not (twap-fireable? t)))
                                          (:twaps ex {}))
         ex (reduce (fn [e [id _]] (update e :twaps dissoc id)) ex dead)
-        due (->> live
+        due (->> (when (ses/trading? ex market) live)
                  (filter (fn [[_ t]] (and (= market (:market t))
                                           (<= (:next-at t) (:height ex 0))
                                           (pos? (:remaining t)))))
@@ -1558,7 +1561,8 @@
   (let [cap (:max-trigger-rounds ex 8)]
     (loop [ex ex round 0]
       (let [mark (get-in ex [:marks market] 0)
-            armed (when (pos? mark) (trg/due (get-in ex [:triggers market] []) mark))]
+            ;; Armed triggers wait out a halt; the next price after it fires them.
+            armed (when (and (pos? mark) (ses/trading? ex market)) (trg/due (get-in ex [:triggers market] []) mark))]
         (if (or (>= round cap) (empty? armed))
           ex
           ;; remove them BEFORE submitting, so a trigger cannot re-fire itself
@@ -1762,6 +1766,9 @@
               (update ex :clearing cl/release-spot account asset amount))
             :else ex))
 
+        ;; A halted or closed market takes no new order, so the old one stays.
+        (not (ses/trading? ex market)) ex
+
         ;; Anything else is a new order at the back of the line, so it IS one.
         ;; Delegating rather than re-implementing: placing has to run fills
         ;; through the clearinghouse, reprice the mark and arm triggers, and a
@@ -1891,7 +1898,7 @@
   [ex {:keys [market] :as t}]
   ;; The store door runs first: `fnd/premium` reads the book — a market with
   ;; no book threw inside apply-block (the falsify-6/7 class).
-  (if (api/store-tx-shape ex t)
+  (if (or (api/store-tx-shape ex t) (not (ses/trading? ex market)))
     ex
     (let [book (get-in ex [:books market])
           oracle (get-in ex [:oracle market] 0)
@@ -1902,7 +1909,7 @@
   [ex {:keys [market] :as t}]
   ;; The store door runs first: the market becomes the KEY of :funding and
   ;; :last-funding-rate — a garbage key in the root (the falsify-8/14 class).
-  (if (api/store-tx-shape ex t)
+  (if (or (api/store-tx-shape ex t) (not (ses/trading? ex market)))
     ex
     (let [acc (get-in ex [:funding market] fnd/empty-accumulator)
           rate (fnd/hourly-rate acc (:funding-params ex))
@@ -2062,7 +2069,7 @@
                                   (:markets ex') (:liq-params ex') (if v3? (quote-fn acct (:clearing ex')) take-fn))]
              (assoc ex' :clearing (:state r))))
          ex
-         (if (or stale? (not (pos? mark)))
+         (if (or stale? (not (pos? mark)) (not (ses/trading? ex market)))
            []
            (liq/scan (:clearing ex) market (:marks ex) (:markets ex))))
         ;; The liquidator's slices took makers' resting orders.
@@ -2143,6 +2150,8 @@
                             ;; 2 judges perp orders against what is really free.
                             (and (< before spot-version) (>= (gov/active-version e) spot-version))
                             rebuild-spot-commitments
+                            (and (< before ses/version) (ses/active? e))
+                            ses/forget
                             (and (< before om/version) (om/active? e))
                             (-> ;; Derived afresh before it is first read, so
                                 ;; nothing kept under version 1 is trusted.
@@ -2682,13 +2691,17 @@
         ;; Fee tiers, after the margin tiers. Both are schedules the
         ;; clearinghouse reads, and a replica that disagreed about either
         ;; would charge a different price for the same fill.
-        (into (reduce (fn [acc t]
-                        (into acc (enc-ints [enc-tag-market-spec m
-                                             (:min-volume t 0)
-                                             (:taker-fee-rate t 0)
-                                             (:maker-fee-rate t 0)])))
-                      []
-                      (:fee-tiers spec []))))))
+        (concat
+         (reduce (fn [acc t]
+                   (into acc (enc-ints [enc-tag-market-spec m
+                                        (:min-volume t 0)
+                                        (:taker-fee-rate t 0)
+                                        (:maker-fee-rate t 0)])))
+                 []
+                 (:fee-tiers spec []))
+         ;; From version 5: whether the market trades is a rule like the rest.
+         (when (ses/active? ex)
+           (enc-ints (into [enc-tag-market-spec m] (ses/code spec))))))))
 
 (def ^:const enc-tag-agent 14)
 
@@ -2786,6 +2799,8 @@
    ;; a BigDecimal outside the canon's routes) is refused here rather than
    ;; throwing at the wire. Appended like everything after 18.
    :no-wire-form 24
+   ;; 25: protocol version 5, `torihiki.session`. Appended.
+   :market-closed 25
    })
 
 (defn- encode-rejections

@@ -1,0 +1,136 @@
+(ns torihiki.session-test
+  "Halts and trading hours (protocol version 5): what stops, what still works,
+  and what happens at the first price after a gap."
+  (:require [kotoba.test :refer [deftest is testing]]
+            [torihiki.api :as api]
+            [torihiki.book :as bk]
+            [torihiki.clearing :as cl]
+            [torihiki.session :as ses]
+            [torihiki.snapshot :as snap]
+            [torihiki.state :as st]))
+
+(def bridge 9)
+(def perp (assoc (cl/market {:id 1 :max-leverage 10 :tick 1 :lot 1}) :taker-fee-rate 0 :maker-fee-rate 0))
+(def minute 60000)
+;; 2026-12-21 00:00 UTC, a Monday.
+(def monday 1797811200000)
+
+(defn- chain [version]
+  (cond-> (st/new-exchange {:markets [perp] :bridge-authority bridge
+                            :book-opts {:n-levels 256 :cap 4096 :ev-cap 4096}})
+    (> version 1) (assoc-in [:protocol :version] version)))
+(defn- block [ex h ts txs] (st/apply-block ex {:height h :ts ts :txs txs} nil))
+(defn- o [a side level qty & [flags]]
+  {:tx :order :account a :market 1 :side side :level level :qty qty :flags (or flags 0)})
+(defn- amend [spec] {:tx :amend-market :account bridge :market 1 :spec spec})
+(defn- oracle [p] {:tx :oracle :market 1 :price p})
+(defn- reasons [ex] (mapv :reason (:rejected ex)))
+(defn- size [ex a] (:size (cl/position (:clearing ex) a 1) 0))
+(defn- resting [ex] (bk/resting-count (get-in ex [:books 1])))
+(defn- funded [version]
+  (block (chain version) 1 monday
+         (cons (oracle 100) (for [a [1 2 3]] {:tx :deposit :account bridge :credit a :amount 10000}))))
+
+(deftest the-week-starts-on-monday-in-utc
+  (is (= 0 (ses/minute-of-week monday)))
+  (is (= 1 (ses/minute-of-week (+ monday minute 59999))))
+  (is (= 10079 (ses/minute-of-week (dec monday))))
+  (is (= 4320 (ses/minute-of-week 0)) "1970-01-01 was a Thursday"))
+
+(deftest a-halt-stops-trading-and-lets-orders-out
+  (let [ex (block (funded 5) 2 monday [(o 1 bk/bid 90 10) (o 1 bk/bid 89 10)
+                                       (amend {:status "halted"})
+                                       (o 2 bk/ask 90 5)
+                                       {:tx :funding-sample :market 1}])
+        oid (:oid (first (bk/level-orders (get-in ex [:books 1]) bk/bid 90)))]
+    (is (= [:market-closed :market-closed] (reasons ex)))
+    (is (= 0 (size ex 2)))
+    (testing "an amend may shrink an order; one that would be a new order leaves the old one alone"
+      (let [ex (block ex 3 monday [{:tx :amend :account 1 :market 1 :oid oid :level 90 :qty 4}
+                                   {:tx :amend :account 1 :market 1 :oid oid :level 91 :qty 4}])]
+        (is (= [:market-closed] (reasons ex)))
+        (is (= 4 (:qty (bk/order-of (get-in ex [:books 1]) oid))))
+        (testing "cancel, then cancel-all"
+          (let [ex (block ex 4 monday [{:tx :cancel :account 1 :market 1 :oid oid}])]
+            (is (= 1 (resting ex)))
+            (let [ex (block ex 5 monday [{:tx :cancel-all :account 1 :market 1}])]
+              (is (= 0 (resting ex)))
+              (testing "and it trades again after the halt"
+                (let [ex (block ex 6 monday [(amend {:status "trading"}) (o 1 bk/bid 90 5) (o 2 bk/ask 90 5)])]
+                  (is (= [] (reasons ex)))
+                  (is (= [5 -5] [(size ex 1) (size ex 2)])))))))))))
+
+(deftest the-engine-refuses-what-does-not-pass-the-door
+  ;; TWAP slices, triggers and scale rungs never see `api/validate`.
+  (let [ex (block (funded 5) 2 monday [(o 1 bk/bid 90 10) (amend {:status "halted"})])
+        after (st/apply-tx ex (o 2 bk/ask 90 5))]
+    (is (= 0 (size after 2)))
+    (is (= 1 (resting after)))))
+
+(deftest hours-open-and-close-by-the-block-clock
+  (let [open 540 close 1020 ; Monday 09:00 to 17:00 UTC
+        at (fn [m] (reasons (block (block (funded 5) 2 monday [(amend {:class "equity" :session [[open close]]})])
+                                   3 (+ monday (* m minute)) [(o 1 bk/bid 90 1)])))]
+    (is (= [:market-closed] (at (dec open))))
+    (is (= [] (at open)))
+    (is (= [] (at (dec close))))
+    (is (= [:market-closed] (at close)))
+    (is (= [] (at (+ open ses/week-minutes))) "next week too")))
+
+(deftest nobody-is-liquidated-in-a-halt-and-the-gap-is-settled-after-it
+  (let [with-position #(block (funded %) 2 monday [(o 1 bk/bid 100 900) (o 2 bk/ask 100 900)])
+        ;; Price falls from 100 to 90: account 1 loses 9000 of its 10000.
+        halted (block (with-position 5) 3 monday [(amend {:status "halted"}) (oracle 90)])]
+    (is (= 900 (size halted 1)) "untouched while halted")
+    (is (= 90 (get-in halted [:marks 1])) "the mark still follows the oracle")
+    (testing "control: the same fall without a halt liquidates"
+      (is (< (size (block (with-position 5) 3 monday [(oracle 90)]) 1) 900)))
+    (testing "the first block that trades again liquidates"
+      (is (< (size (block halted 4 monday [(amend {:status "trading"})]) 1) 900)))))
+
+(deftest a-stop-waits-out-the-halt
+  (let [stop {:tx :trigger :account 1 :market 1 :trigger-price 95 :direction :below
+              :order {:side bk/ask :level 0 :qty 10 :flags 0}}
+        ex (block (funded 5) 2 monday [(o 1 bk/bid 100 10) (o 2 bk/ask 100 10) (o 3 bk/bid 80 50) stop])]
+    (is (= [] (reasons ex)))
+    (let [halted (block ex 3 monday [(amend {:status "halted"}) (oracle 90)])]
+      (is (= 10 (size halted 1)))
+      (is (= 1 (count (get-in halted [:triggers 1]))) "kept, not consumed")
+      (is (= 0 (size (block halted 4 monday [(amend {:status "trading"}) (oracle 90)]) 1))))))
+
+(deftest a-twap-waits-out-the-halt
+  (let [ex (block (funded 5) 2 monday [(o 1 bk/ask 100 50)
+                                       {:tx :twap :account 2 :market 1 :side bk/bid :qty 10 :slices 2 :every 1}])
+        before (size ex 2)
+        halted (block ex 3 monday [(amend {:status "halted"})])
+        halted (block halted 4 monday [])]
+    (is (= [] (reasons ex)))
+    (is (= before (size halted 2)))
+    (let [ex (reduce #(block %1 %2 monday (if (= 5 %2) [(amend {:status "trading"})] [])) halted (range 5 9))]
+      (is (= 10 (size ex 2)) "all of it, only later"))))
+
+(deftest malformed-hours-are-refused
+  (doseq [spec [{:class "bond"} {:class nil} {:status "closed"} {:status nil} {:session nil}
+                {:session [[0 0]]} {:session [[5 4]]} {:session [[0 10081]]} {:session [[-1 5]]}
+                {:session [[0 5] [5 9]]} {:session [[8 9] [0 5]]} {:session [[0 5 6]]} {:session [[0 1.5]]}
+                {:session (mapv (fn [i] [(* 10 i) (+ 5 (* 10 i))]) (range 15))}]]
+    (is (= [:missing-field] (reasons (block (funded 5) 2 monday [(amend spec)]))) (pr-str spec))))
+
+(deftest the-root-commits-to-the-hours
+  (let [root #(st/state-root (block (funded 5) 2 monday [(amend %)]))
+        specs [{} {:class "fx"} {:status "halted"} {:session [[0 5]]} {:session [[0 6]]} {:session [[0 5] [6 7]]}]]
+    (is (= (count specs) (count (distinct (map root specs)))))))
+
+(deftest a-restored-replica-agrees
+  (let [ex (block (funded 5) 2 monday [(o 1 bk/bid 90 10) (amend {:class "fx" :status "halted" :session [[0 5]]})])
+        back (-> ex snap/capture snap/write-string snap/read-string* snap/restore)]
+    (is (= (st/state-root ex) (st/state-root back)))
+    (is (= [:market-closed] (reasons (block back 3 monday [(o 2 bk/ask 90 5)]))))))
+
+(deftest version-4-is-unchanged-and-5-starts-clean
+  (let [ex (block (funded 4) 2 monday [(amend {:status "halted" :class "junk"}) (o 1 bk/bid 90 1)])]
+    (is (= [] (reasons ex)) "before version 5 the fields mean nothing")
+    (is (= (st/state-root ex) (st/state-root (block (funded 4) 2 monday [(amend {}) (o 1 bk/bid 90 1)]))))
+    (let [ex (-> ex (assoc-in [:protocol :scheduled] {:version 5 :at 3}) (block 3 monday [(o 1 bk/bid 90 1)]))]
+      (is (= [] (reasons ex)) "a field stored under version 4 does not halt the market at version 5")
+      (is (= {} (select-keys (get-in ex [:markets 1]) ses/fields))))))

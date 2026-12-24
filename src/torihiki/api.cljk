@@ -32,6 +32,7 @@
             [torihiki.fixed :as fx]
             [torihiki.order-margin :as om]
             [torihiki.governance :as gov]
+            [torihiki.session :as ses]
             [torihiki.auth :as auth]
             [torihiki.oracle :as orc]
             [torihiki.validators :as vals]))
@@ -40,6 +41,7 @@
   "Every rejection this API can produce. Closed set — see the ns docstring."
   #{:unknown-tx
     :unknown-market
+    :market-closed
     :missing-field
     :bad-account
     :bad-quantity
@@ -1153,7 +1155,8 @@
       (not (and (cl/margin-tiers-ok? (:margin-tiers spec))
                 (tier-leverage-ok? (:margin-tiers spec))
                 (cl/fee-tiers-ok? (:fee-tiers spec))
-                (flat-spec-ok? spec))) :missing-field
+                (flat-spec-ok? spec)
+                (or (not (ses/active? ex)) (ses/spec-ok? spec)))) :missing-field
       :else nil)
 
     :list-market
@@ -1185,7 +1188,8 @@
       (not (and (cl/margin-tiers-ok? (:margin-tiers spec))
                 (tier-leverage-ok? (:margin-tiers spec))
                 (cl/fee-tiers-ok? (:fee-tiers spec))
-                (flat-spec-ok? spec))) :missing-field
+                (flat-spec-ok? spec)
+                (or (not (ses/active? ex)) (ses/spec-ok? spec)))) :missing-field
       (not (int-in? (:tick spec) 1 fx/i53-max)) :missing-field
       (not (int-in? (:lot spec) 1 fx/i53-max)) :missing-field
       ;; `new-book` enforces its option constraints by THROWING, so the shape
@@ -1729,6 +1733,18 @@
 
     :unknown-tx))
 
+(defn- market-closed
+  "From protocol version 5: `:market-closed` for a transaction that would trade
+  or charge in a market that is halted or outside its hours
+  (`torihiki.session`). Cancels pass, and so does an amend that only makes an
+  order smaller."
+  [ex {:keys [tx account market oid level qty]}]
+  (when (and (contains? #{:order :scale :twap :amend :funding-sample :funding-settle} tx)
+             (not (ses/trading? ex market)))
+    (let [cur (when (= :amend tx) (bk/order-of (get-in ex [:books market]) oid))]
+      (when-not (and cur (= account (:owner cur)) (= level (:level cur)) (< qty (:qty cur)))
+        :market-closed))))
+
 (defn validate
   "nil when `tx` may be applied, otherwise a keyword from `reasons`.
 
@@ -1770,6 +1786,7 @@
     :canon-collision
     (let [canon (canon-tx tx)]
       (or (validate* ex canon)
+          (market-closed ex canon)
           (when (first-no-wire-form canon) :no-wire-form)))))
 
 ;; ── read models ─────────────────────────────────────────────────────────────
