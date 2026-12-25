@@ -1,0 +1,136 @@
+(ns torihiki.corporate
+  "What a currency pair and a share need beyond trading hours (protocol
+  version 6): an interest rate, a dividend, a split.
+
+  All three move value between the longs and the shorts of one market and
+  create none.
+
+  - `:carry-rate` in a market's spec is charged with the hourly funding: what
+    a long pays a short per hour for holding, in `torihiki.fixed/rate-scale`
+    units, negative when the short pays. A currency pair's rate is the
+    interest of the currency owed less that of the currency held. At most the
+    funding cap. The listing authority sets it; nothing here reads a rate from
+    outside, and no hour is charged while the market is closed.
+  - `:dividend` pays every long `:amount` ticks a lot, out of the shorts. A
+    perp holder owns no share, so this stands in for the price the share loses
+    on the day.
+  - `:split-market` moves every position of a market into another, already
+    listed and still empty, at `:ratio` new lots for one old. The cost basis
+    does not change, so nor does anybody's gain. The old market never trades
+    again: its tick stays what it was, which is why a split is a new market.
+    Orders are not moved; their owners cancel them.
+
+  A dividend and a split are taken only while the market does not trade, or
+  whoever is first in the block would trade at the old price.
+
+  Not modelled: a reverse or uneven split, because a lot that does not divide
+  would leave longs and shorts unequal; tax; the three-day charge that currency
+  desks make on a Wednesday."
+  (:require [torihiki.fixed :as fx]
+            [torihiki.governance :as gov]
+            [torihiki.session :as ses]))
+
+(def ^:const version "The protocol version these rules take effect at." 6)
+(def ^:const max-ratio 1000)
+
+(defn active? [ex] (>= (gov/active-version ex) version))
+
+(def fields [:carry-rate :moved-to])
+
+(defn spec-ok?
+  "`:carry-rate`, where present, is at most `cap` either way. `:moved-to` is
+  what a split leaves behind and nobody may write it."
+  [spec cap]
+  (and (not (contains? spec :moved-to))
+       (or (not (contains? spec :carry-rate))
+           (let [r (:carry-rate spec)]
+             (and (integer? r) (<= (- cap) r cap))))))
+
+(defn carry-rate [ex market]
+  (if (active? ex) (get-in ex [:markets market :carry-rate] 0) 0))
+
+(defn moved? [ex market]
+  (and (active? ex) (some? (get-in ex [:markets market :moved-to]))))
+
+(defn forget
+  "Drop the fields from every market. Run once, at the block version 6 starts:
+  until then the door stored them unread and outside the state root."
+  [ex]
+  (update ex :markets
+          (fn [ms] (reduce-kv (fn [m k spec] (assoc m k (apply dissoc spec fields))) ms ms))))
+
+(defn code "The fields as integers for the state root." [spec]
+  [(:carry-rate spec 0) (:moved-to spec 0)])
+
+(defn- holders
+  "`[account position]` of everybody in `market`, in one order on every replica."
+  [ex market]
+  (for [a (sort (keys (get-in ex [:clearing :accounts])))
+        :let [p (get-in ex [:clearing :accounts a :positions market])]
+        :when (and p (not (zero? (:size p))))]
+    [a p]))
+
+(defn- spot? [ex market] (contains? #{:spot "spot"} (get-in ex [:markets market :kind])))
+(defn- count-in? [v lo hi] (and (integer? v) (<= lo v hi)))
+
+(defn- dividend-problem [ex {:keys [market amount]}]
+  (cond
+    (or (spot? ex market) (moved? ex market)) :unknown-market
+    (not (count-in? amount 1 fx/i53-max)) :missing-field
+    ;; A share cannot pay out more than it is worth.
+    (> amount (get-in ex [:marks market] 0)) :bad-amount
+    (ses/trading? ex market) :market-open
+    ;; An amount that saturates would pay one side more than the other loses.
+    (not-every? (fn [[a p]]
+                  (let [v (fx/notional amount (:size p))]
+                    (and (< fx/i53-min v fx/i53-max)
+                         (fx/in-domain? (+ v (get-in ex [:clearing :accounts a :collateral] 0))))))
+                (holders ex market)) :bad-amount))
+
+(def ^:private own-fields
+  "What may differ between the two markets of a split. Anything else would
+  change somebody's margin or fees in passing."
+  [:id :symbol :status :session :carry-rate :open-interest-cap])
+
+(defn- split-problem [ex {:keys [market into ratio]}]
+  (let [old (get-in ex [:markets market]) new (get-in ex [:markets into])
+        was (get-in ex [:marks market] 0) is (get-in ex [:marks into] 0)]
+    (cond
+      (or (nil? new) (= market into) (spot? ex market) (moved? ex market) (moved? ex into)) :unknown-market
+      (not (count-in? ratio 2 max-ratio)) :missing-field
+      (not= (apply dissoc old own-fields) (apply dissoc new own-fields)) :missing-field
+      (or (ses/trading? ex market) (ses/trading? ex into)) :market-open
+      (seq (holders ex into)) :unknown-market
+      ;; The new price has to be the old one divided, or the move itself would
+      ;; be a gain for one side. It may be off by less than one new tick.
+      (not (and (pos? was) (pos? is) (<= is was)
+                (< (- ratio) (- was (* ratio is)) ratio))) :bad-price-level
+      (not (fx/in-domain? (* ratio (get-in ex [:clearing :open-interest market] 0)))) :bad-amount
+      (not-every? (fn [[_ p]] (fx/in-domain? (* ratio (:size p)))) (holders ex market)) :bad-amount)))
+
+(defn problem
+  "nil when this `:dividend` or `:split-market` may be applied, otherwise why
+  not. Both doors ask it."
+  [ex t]
+  (cond
+    (not (active? ex)) :unknown-tx
+    (= :dividend (:tx t)) (dividend-problem ex t)
+    :else (split-problem ex t)))
+
+(defn pay-dividend [ex {:keys [market amount]}]
+  (reduce (fn [e [a p]]
+            (update-in e [:clearing :accounts a :collateral] fx/acc (fx/notional amount (:size p))))
+          ex (holders ex market)))
+
+(defn split [ex {:keys [market into ratio]}]
+  (let [ex (reduce (fn [e [a p]]
+                     (let [lev (get-in e [:clearing :leverage a market])]
+                       (cond-> (assoc-in e [:clearing :accounts a :positions into] (update p :size * ratio))
+                         true (update-in [:clearing :accounts a :positions] dissoc market)
+                         lev (assoc-in [:clearing :leverage a into] lev))))
+                   ex (holders ex market))
+        oi (get-in ex [:clearing :open-interest market] 0)]
+    (-> ex
+        (assoc-in [:clearing :open-interest into] (* ratio oi))
+        (assoc-in [:clearing :open-interest market] 0)
+        (assoc-in [:markets market :moved-to] into))))

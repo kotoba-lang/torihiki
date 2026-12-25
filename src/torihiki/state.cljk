@@ -39,6 +39,7 @@
             [torihiki.escrow :as esc]
             [kotoba.lang.text :as str]
             [torihiki.session :as ses]
+            [torihiki.corporate :as corp]
             [torihiki.keccak :as kc]
             [kotoba.bytes :as b]
             [kotoba.bytes.sha256 :as sha]
@@ -1714,6 +1715,16 @@
           (assoc-in [:books market] (bk/new-book (or book-opts {})))
           (assoc-in [:funding market] fnd/empty-accumulator)))))
 
+(defn- by-listing-authority
+  "`f` applied to `ex` when the market door passes and the sender may list."
+  [ex t f]
+  (let [bridge (:bridge-authority ex)]
+    (if (or (api/market-tx-shape ex t) (nil? bridge) (not= (:account t) bridge)) ex (f ex t))))
+
+(defmethod apply-tx* :dividend [ex t] (by-listing-authority ex t corp/pay-dividend))
+
+(defmethod apply-tx* :split-market [ex t] (by-listing-authority ex t corp/split))
+
 (defmethod apply-tx* :cancel-all
   [ex {:keys [market account] :as t}]
   ;; The risk control every venue has and this did not: one transaction that
@@ -1912,7 +1923,7 @@
   (if (or (api/store-tx-shape ex t) (not (ses/trading? ex market)))
     ex
     (let [acc (get-in ex [:funding market] fnd/empty-accumulator)
-          rate (fnd/hourly-rate acc (:funding-params ex))
+          rate (+ (fnd/hourly-rate acc (:funding-params ex)) (corp/carry-rate ex market))
           oracle (get-in ex [:oracle market] 0)]
       (-> ex
           (update :clearing fnd/apply-funding market oracle rate)
@@ -2152,6 +2163,8 @@
                             rebuild-spot-commitments
                             (and (< before ses/version) (ses/active? e))
                             ses/forget
+                            (and (< before corp/version) (corp/active? e))
+                            corp/forget
                             (and (< before om/version) (om/active? e))
                             (-> ;; Derived afresh before it is first read, so
                                 ;; nothing kept under version 1 is trusted.
@@ -2701,7 +2714,9 @@
                  (:fee-tiers spec []))
          ;; From version 5: whether the market trades is a rule like the rest.
          (when (ses/active? ex)
-           (enc-ints (into [enc-tag-market-spec m] (ses/code spec))))))))
+           (enc-ints (into [enc-tag-market-spec m] (ses/code spec))))
+         (when (corp/active? ex)
+           (enc-ints (into [enc-tag-market-spec m] (corp/code spec))))))))
 
 (def ^:const enc-tag-agent 14)
 
@@ -2801,6 +2816,8 @@
    :no-wire-form 24
    ;; 25: protocol version 5, `torihiki.session`. Appended.
    :market-closed 25
+   ;; 26: protocol version 6, `torihiki.corporate`. Appended.
+   :market-open 26
    })
 
 (defn- encode-rejections

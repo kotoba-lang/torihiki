@@ -33,6 +33,7 @@
             [torihiki.order-margin :as om]
             [torihiki.governance :as gov]
             [torihiki.session :as ses]
+            [torihiki.corporate :as corp]
             [torihiki.auth :as auth]
             [torihiki.oracle :as orc]
             [torihiki.validators :as vals]))
@@ -42,6 +43,7 @@
   #{:unknown-tx
     :unknown-market
     :market-closed
+    :market-open
     :missing-field
     :bad-account
     :bad-quantity
@@ -1131,6 +1133,13 @@
   each market dispatch and by `validate` — the two doors cannot drift."
   [ex {:keys [tx account market spec id] :as t}]
   (case tx
+    (:dividend :split-market)
+    (cond
+      (not (corp/active? ex)) :unknown-tx
+      (not (account-ok? account)) :bad-account
+      (not (market-exists? ex market)) :unknown-market
+      :else (corp/problem ex t))
+
     :cancel-twap
     (cond
       (not (account-ok? account)) :bad-account
@@ -1141,6 +1150,8 @@
     (cond
       (not (account-ok? account)) :bad-account
       (not (contains? (:markets ex) market)) :unknown-market
+      ;; What a split left behind stays as it was.
+      (corp/moved? ex market) :unknown-market
       (not (map? spec)) :missing-field
       ;; every integer a spec carries must be slab-storable — it is a tick,
       ;; lot or rate the engine will multiply later (see `spec-ok?`)
@@ -1156,7 +1167,9 @@
                 (tier-leverage-ok? (:margin-tiers spec))
                 (cl/fee-tiers-ok? (:fee-tiers spec))
                 (flat-spec-ok? spec)
-                (or (not (ses/active? ex)) (ses/spec-ok? spec)))) :missing-field
+                (or (not (ses/active? ex)) (ses/spec-ok? spec))
+                (or (not (corp/active? ex))
+                    (corp/spec-ok? spec (get-in ex [:funding-params :hourly-cap] 0))))) :missing-field
       :else nil)
 
     :list-market
@@ -1189,7 +1202,9 @@
                 (tier-leverage-ok? (:margin-tiers spec))
                 (cl/fee-tiers-ok? (:fee-tiers spec))
                 (flat-spec-ok? spec)
-                (or (not (ses/active? ex)) (ses/spec-ok? spec)))) :missing-field
+                (or (not (ses/active? ex)) (ses/spec-ok? spec))
+                (or (not (corp/active? ex))
+                    (corp/spec-ok? spec (get-in ex [:funding-params :hourly-cap] 0))))) :missing-field
       (not (int-in? (:tick spec) 1 fx/i53-max)) :missing-field
       (not (int-in? (:lot spec) 1 fx/i53-max)) :missing-field
       ;; `new-book` enforces its option constraints by THROWING, so the shape
@@ -1611,6 +1626,9 @@
 
     :twap
     (twap-tx-shape ex t)
+
+    (:dividend :split-market)
+    (market-tx-shape ex t)
 
     :cancel-twap
     (market-tx-shape ex t)
