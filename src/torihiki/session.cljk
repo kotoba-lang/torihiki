@@ -24,7 +24,7 @@
 
   The clock is the block's `:ts` in milliseconds, the only one every replica
   shares. Daylight saving is not modelled: whoever sets the hours amends them.
-  Not modelled either: dividends, splits, and an interest rate per currency."
+  Interest, dividends and splits are `torihiki.corporate`, from version 6."
   (:require [torihiki.fixed :as fx]
             [torihiki.governance :as gov]))
 
@@ -67,8 +67,10 @@
   "Whether `market` matches orders in the current block. Always, below version 5."
   [ex market]
   (or (not (active? ex))
-      (let [{:keys [status session]} (get-in ex [:markets market])]
+      (let [{:keys [status session moved-to]} (get-in ex [:markets market])]
         (and (not= "halted" status)
+             ;; Split into another market (`torihiki.corporate`, version 6).
+             (or (nil? moved-to) (< (gov/active-version ex) 6))
              (or (empty? session)
                  (let [m (minute-of-week (:ts ex 0))]
                    (boolean (some (fn [[open close]] (and (<= open m) (< m close)))

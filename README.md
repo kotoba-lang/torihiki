@@ -661,8 +661,20 @@ are refused (`:market-closed`, code 25), and triggers, TWAP slices and
 liquidations wait. Cancels work, and so does an amend that only shrinks an
 order. The oracle keeps moving the mark; the first block that trades again
 liquidates whoever the gap left short, and a loss beyond the collateral follows
-the same path as any other bad debt. Dividends, splits, per-currency interest
-and daylight saving are not modelled.
+the same path as any other bad debt. Daylight saving is not modelled.
+
+### Version 6: interest, dividends and splits
+
+From version 6 (`torihiki.corporate`) a market may carry a `:carry-rate`: what a
+long pays a short per hour, charged with the funding, negative when the short
+pays, at most the funding cap. The listing authority has two new transactions,
+both taken only while the market does not trade (`:market-open`, code 26,
+otherwise). `:dividend` pays every long `:amount` ticks a lot out of the shorts.
+`:split-market` moves every position into another listed, empty market with the
+same rules, at `:ratio` new lots for one old and an unchanged cost basis; the
+old market never trades again and its orders can only be cancelled. All three
+sum to zero, and an amount that would not is refused. Reverse and uneven splits
+are not modelled. Nothing here reads a rate or an event from outside.
 
 ## The bridge: collateral that came from somewhere
 

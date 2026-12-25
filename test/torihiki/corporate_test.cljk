@@ -1,0 +1,126 @@
+(ns torihiki.corporate-test
+  "Interest, dividends and splits (protocol version 6): who pays, that nothing
+  is created, and what is refused."
+  (:require [kotoba.test :refer [deftest is testing]]
+            [torihiki.book :as bk]
+            [torihiki.clearing :as cl]
+            [torihiki.corporate :as corp]
+            [torihiki.fixed :as fx]
+            [torihiki.snapshot :as snap]
+            [torihiki.state :as st]))
+
+(def bridge 9)
+(def perp (assoc (cl/market {:id 1 :max-leverage 10 :tick 1 :lot 1}) :taker-fee-rate 0 :maker-fee-rate 0))
+(def opts {:n-levels 256 :cap 4096 :ev-cap 4096})
+(defn- block [ex h txs] (st/apply-block ex {:height h :ts 1797811200000 :txs txs} nil))
+(defn- o [a side level qty & [market]]
+  {:tx :order :account a :market (or market 1) :side side :level level :qty qty :flags 0})
+(defn- amend [spec & [market]] {:tx :amend-market :account bridge :market (or market 1) :spec spec})
+(defn- oracle [p & [market]] {:tx :oracle :market (or market 1) :price p})
+(defn- reasons [ex] (mapv :reason (:rejected ex)))
+(defn- pos [ex a & [market]] (cl/position (:clearing ex) a (or market 1)))
+(defn- cash [ex a] (get-in ex [:clearing :accounts a :collateral]))
+(defn- equity [ex a] (cl/equity (:clearing ex) a (:marks ex)))
+
+(defn- traded
+  "Account 1 long 10 and account 2 short 10 at 100; account 3 holds nothing."
+  [version]
+  (-> (cond-> (st/new-exchange {:markets [perp] :bridge-authority bridge :book-opts opts})
+        (> version 1) (assoc-in [:protocol :version] version))
+      (block 1 (cons (oracle 100) (for [a [1 2 3]] {:tx :deposit :account bridge :credit a :amount 10000})))
+      (block 2 [(o 1 bk/bid 100 10) (o 2 bk/ask 100 10)])))
+(defn- halted [version] (block (traded version) 3 [(amend {:status "halted"})]))
+(defn- dividend [n & [from]] {:tx :dividend :account (or from bridge) :market 1 :amount n})
+(defn- listing [& [over]]
+  {:tx :list-market :account bridge :market 2 :book-opts opts
+   :spec (merge (dissoc perp :id) {:status "halted"} over)})
+(defn- split [ratio & [from]] {:tx :split-market :account (or from bridge) :market 1 :into 2 :ratio ratio})
+(defn- ready [& [over price]] (block (halted 6) 4 [(listing over) (oracle (or price 50) 2)]))
+
+(deftest carry-is-charged-with-the-funding
+  (let [settle {:tx :funding-settle :market 1}
+        paid (fn [rate] (let [ex (block (traded 6) 3 [(amend {:carry-rate rate}) settle])]
+                          (is (= [] (reasons ex)))
+                          [(- (cash ex 1) (cash (traded 6) 1)) (- (cash ex 2) (cash (traded 6) 2))]))
+        base (paid 0) one-percent (paid (fx/pct 1))]
+    (is (= [-10 10] (mapv - one-percent base)) "1% of 1000, from the long to the short")
+    (is (= [10 -10] (mapv - (paid (- (fx/pct 1))) base)) "and the other way for a negative rate")
+    (is (= [:market-closed] (reasons (block (halted 6) 4 [settle]))) "no charge while closed")
+    (testing "a rate past the funding cap, or none at all, is refused"
+      (doseq [r [(inc (fx/pct 4)) (- (inc (fx/pct 4))) nil 1.5 "1"]]
+        (is (= [:missing-field] (reasons (block (traded 6) 3 [(amend {:carry-rate r})]))) (pr-str r))))))
+
+(deftest a-dividend-goes-from-the-shorts-to-the-longs-once
+  (let [before (halted 6) ex (block before 4 [(dividend 3)])]
+    (is (= [] (reasons ex)))
+    (is (= [30 -30 0] (map #(- (cash ex %) (cash before %)) [1 2 3])))
+    (testing "with the price falling by as much, nobody gains"
+      (let [ex (block ex 5 [(oracle 97)])]
+        (is (= (map #(equity before %) [1 2 3]) (map #(equity ex %) [1 2 3])))))))
+
+(deftest a-dividend-is-refused
+  (is (= [:market-open] (reasons (block (traded 6) 3 [(dividend 3)]))) "while the market trades")
+  (doseq [[n why] [[0 :missing-field] [-1 :missing-field] [nil :missing-field] [1.5 :missing-field] [101 :bad-amount]]]
+    (is (= [why] (reasons (block (halted 6) 4 [(dividend n)]))) (pr-str n)))
+  (let [before (halted 6)]
+    (is (= (map #(cash before %) [1 2]) (map #(cash (block before 4 [(dividend 3 1)]) %) [1 2]))
+        "from somebody who may not list"))
+  (testing "the engine asks too, not only the door"
+    (is (= 10000 (cash (st/apply-tx (traded 6) (dividend 3)) 1)))))
+
+(deftest a-split-moves-positions-and-gives-nobody-anything
+  (let [before (ready) ex (block before 5 [(split 2)])]
+    (is (= [] (reasons ex)))
+    (is (= [20 -20] [(:size (pos ex 1 2)) (:size (pos ex 2 2))]))
+    (is (= [0 0] [(:size (pos ex 1) 0) (:size (pos ex 2) 0)]))
+    (is (= (:entry-notional (pos before 1)) (:entry-notional (pos ex 1 2))))
+    (is (= (map #(equity before %) [1 2 3]) (map #(equity ex %) [1 2 3])))
+    (is (= [0 20] (map #(get-in ex [:clearing :open-interest %]) [1 2])))
+    (testing "the new market trades, and closes the position"
+      (let [ex (block ex 6 [(amend {:status "trading"} 2) (o 1 bk/ask 50 20 2) (o 2 bk/bid 50 20 2)])]
+        (is (= [] (reasons ex)))
+        (is (= [0 0] [(:size (pos ex 1 2) 0) (:size (pos ex 2 2) 0)]))
+        (is (= [10000 10000] [(cash ex 1) (cash ex 2)]))))
+    (testing "the old one never does again"
+      (let [ex (block ex 6 [(amend {:status "trading"}) (o 3 bk/bid 90 1) (dividend 1) (split 2)])]
+        (is (= [:unknown-market :market-closed :unknown-market :unknown-market] (reasons ex)))))))
+
+(deftest orders-of-the-old-market-can-still-be-taken-back
+  (let [ex (-> (traded 6)
+               (block 3 [(o 3 bk/bid 90 5) (amend {:status "halted"})])
+               (block 4 [(listing) (oracle 50 2)])
+               (block 5 [(split 2)])
+               (block 6 [{:tx :cancel-all :account 3 :market 1}]))]
+    (is (= [] (reasons ex)))
+    (is (= 0 (bk/resting-count (get-in ex [:books 1]))))))
+
+(deftest a-split-is-refused
+  (let [why (fn [ex t] (reasons (block ex 5 [t])))]
+    (doseq [r [1 0 -2 nil 1.5 1001]] (is (= [:missing-field] (why (ready) (split r))) (pr-str r)))
+    (is (= [:bad-price-level] (why (ready {} 60) (split 2))) "the new price is not the old one divided")
+    (is (= [] (why (ready {} 33) (split 3))) "100 / 3 is 33 and a third, less than a tick away")
+    (is (= [:missing-field] (why (ready {:max-leverage 5}) (split 2))) "other margin rules")
+    (is (= [:market-open] (why (ready {:status "trading"}) (split 2))))
+    (is (= [:market-open] (why (block (ready) 4 [(amend {:status "trading"})]) (split 2))))
+    (is (= [:unknown-market] (why (halted 6) (split 2))) "no market to move into")
+    (let [taken (-> (ready {:status "trading"}) (block 4 [(o 1 bk/bid 50 1 2) (o 2 bk/ask 50 1 2) (amend {:status "halted"} 2)]))]
+      (is (= [:unknown-market] (why taken (split 2))) "somebody already holds the new one"))
+    (is (= 10 (:size (pos (block (ready) 5 [(split 2 1)]) 1))) "from somebody who may not list")
+    (is (= [:missing-field] (why (ready) (amend {:moved-to 2}))) "nobody writes the mark of a split")))
+
+(deftest replicas-agree
+  (let [ex (block (ready) 5 [(split 2)])
+        back (-> ex snap/capture snap/write-string snap/read-string* snap/restore)
+        root #(st/state-root (block (traded 6) 3 [(amend %)]))]
+    (is (= (st/state-root ex) (st/state-root back)))
+    (is (= (st/state-root (block ex 6 [(amend {:status "trading"} 2)])) (st/state-root (block back 6 [(amend {:status "trading"} 2)]))))
+    (is (= 3 (count (distinct (map root [{} {:carry-rate 5} {:carry-rate -5}])))) "the root holds the rate")))
+
+(deftest version-5-is-unchanged-and-6-starts-clean
+  (let [ex (block (traded 5) 3 [(amend {:carry-rate (fx/pct 1) :moved-to 7}) {:tx :funding-settle :market 1} (dividend 3) (split 2)])]
+    (is (= [:unknown-tx :unknown-tx] (reasons ex)))
+    (is (= (st/state-root ex) (st/state-root (block (traded 5) 3 [(amend {}) {:tx :funding-settle :market 1} (dividend 3) (split 2)]))))
+    (is (= [] (reasons (block ex 4 [(o 1 bk/bid 90 1)]))) "a stray field closes nothing")
+    (let [ex (-> ex (assoc-in [:protocol :scheduled] {:version 6 :at 4}) (block 4 [(o 1 bk/bid 90 1)]))]
+      (is (= [] (reasons ex)))
+      (is (= {} (select-keys (get-in ex [:markets 1]) corp/fields))))))
