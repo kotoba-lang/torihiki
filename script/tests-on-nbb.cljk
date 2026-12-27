@@ -51,6 +51,7 @@
             [torihiki.consensus-totality-test]
             [torihiki.escrow-test]
             [torihiki.escrow-wiring-test]
+            [torihiki.evm-anchor-test]
             [torihiki.evm-interp-test]
             [torihiki.evm-test]
             [torihiki.funding-test]
@@ -188,7 +189,8 @@
 ;; runner list already carried one more namespace than the old floor named.
 ;; The floor is 41, not 40: `torihiki.session-test` (protocol version 5).
 ;; The floor is 42, not 41: `torihiki.corporate-test` (protocol version 6).
-(def ^:private expected-namespaces 42)
+;; The floor is 43, not 42: `torihiki.evm-anchor-test` (AWAI-4707 Holochain-free Kotoba + Awai L1 EVM anchor adapter).
+(def ^:private expected-namespaces 43)
 (defonce ^:private ns-seen (atom 0))
 
 (defmethod ct/report [::ct/default :begin-test-ns] [_] (swap! ns-seen inc))
@@ -224,6 +226,7 @@
               'torihiki.consensus-totality-test
               'torihiki.escrow-test
               'torihiki.escrow-wiring-test
+              'torihiki.evm-anchor-test
               'torihiki.evm-interp-test
               'torihiki.evm-test
               'torihiki.funding-test
