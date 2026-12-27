@@ -33,6 +33,7 @@
             [torihiki.clearing]
             [torihiki.commit]
             [torihiki.evm]
+            [torihiki.evm.anchor]
             [torihiki.evm.interp]
             [torihiki.fixed]
             [torihiki.funding]

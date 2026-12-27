@@ -702,6 +702,27 @@ from active-set operators holding more than 2/3 of the set's weight.
 Not done: the node's watcher/signer/relayer, publishing the reserves equation
 per block, an external audit, and a testnet deployment.
 
+### Holochain-free Kotoba + Awai L1 <-> EVM anchor adapter (`AWAI-4707`)
+
+This repository carries **zero Holochain runtime or wire dependencies**
+(`holochainDependency: false`, verified by `osdk/evm-anchor.mts`
+`auditRepositoryHolochainFree` across `deps.edn`, `nbb.edn`, `package.json`,
+`osdk/package.json`, `contracts/foundry.toml`, `contracts/src/*`,
+`src/torihiki/evm*`, and `osdk/ontology.mts`).
+
+The minimal `MonItoAnchor`-aligned receipt/anchor adapter spans three layers
+with `cast`-pinned Keccak-256 `opHash` and event topic vectors:
+
+- Solidity: `contracts/src/MonItoAnchorAdapter.sol` + `contracts/test/MonItoAnchorAdapter.t.sol`
+- Portable Kotoba (`.cljk`, JVM + ClojureScript/nbb): `src/torihiki/evm/anchor.cljk` + `test/torihiki/evm_anchor_test.cljk`
+- Palantir OSDK (`.mts`): `osdk/evm-anchor.mts` + `osdk/evm-anchor.test.mts` (projects receipts into `BridgeSettlement` via `VALIDATE_ONLY` -> `VALIDATE_AND_EXECUTE` and tests live against loopback `anvil` chain ID `31337`)
+
+Safety bounds are enforced fail-closed: `authorityFromCidAllowed: false`
+(`Data != Authority`), `realMoneyEnabled: false`, `mainnetAllowed: false`,
+loopback `anvil` `31337` test-only profile (never port `8788`). Real funds,
+mainnet deployment, and production validator genesis remain
+`requiresOwner: true`.
+
 ## Identity, and the authority it costs
 
 An account id is a function of its key (`torihiki.address/derive`), which is

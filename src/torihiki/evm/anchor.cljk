@@ -1,0 +1,431 @@
+(ns torihiki.evm.anchor
+  "Holochain-free Kotoba + Awai L1 <-> EVM-compatible receipt/anchor adapter.
+
+  Pure, portable `.cljk` (JVM and ClojureScript/nbb), aligned with
+  `MonItoAnchor` and `contracts/src/MonItoAnchorAdapter.sol` (AWAI-4707).
+
+  Enforces the loopback Anvil 31337 test-only safety boundary fail-closed:
+  - `:holochain-dependency false`
+  - `:authority-from-cid-allowed false` (Data != Authority)
+  - `:real-money-enabled false`
+  - `:mainnet-allowed false`
+  - `:chain-id 31337` on loopback RPC only (never port 8788)"
+  (:require [kotoba.lang.text :as str]
+            [kotoba.bytes :as b]
+            [torihiki.keccak :as kc]))
+
+(def ^:const allowed-chain-id 31337)
+(def ^:const reserved-yataverse-port 8788)
+(def ^:const max-safe-i53 9007199254740991)
+
+(def default-profile
+  {:profile-id "awai-l1-evm-anvil-31337-test-only"
+   :holochain-dependency false
+   :authority-from-cid-allowed false
+   :real-money-enabled false
+   :mainnet-allowed false
+   :requires-owner-for #{:mainnet :real-funds :validator-genesis}
+   :chain-id allowed-chain-id
+   :rpc-url "http://127.0.0.1:8545"})
+
+(def valid-statuses #{:pending :rejected :reverted :finalized})
+(def terminal-statuses #{:rejected :reverted :finalized})
+
+(def status->code
+  {:pending 0
+   :rejected 1
+   :reverted 2
+   :finalized 3})
+
+(def code->status
+  {0 :pending
+   1 :rejected
+   2 :reverted
+   3 :finalized})
+
+(def op-hash-type
+  "MonItoOp(uint256 chainId,address contractAddress,bytes32 monDigest,address author,bytes32 entryDigest,bytes32 stateRoot,uint64 sequence)")
+
+(def mon-anchored-event "MonAnchored(bytes32,address,uint256)")
+(def receipt-recorded-event "ItoReceiptRecorded(bytes32,bytes32,address,bytes32,bytes32,uint8,uint256)")
+(def receipt-replay-ignored-event "ItoReceiptReplayIgnored(bytes32,bytes32,uint8)")
+(def receipt-status-updated-event "ItoReceiptStatusUpdated(bytes32,bytes32,uint8,uint8)")
+
+;; ── hex & ABI helpers (JVM + CLJS identical) ────────────────────────────────
+
+(defn- strip0x [h]
+  (str/replace (or h "") #"^0x" ""))
+
+(defn- keccak [bs]
+  (kc/digest-bytes bs))
+
+(defn- keccak-str [s]
+  (keccak (b/utf8-encode s)))
+
+(defn- hex [bs]
+  (str "0x" (kc/bytes->hex bs)))
+
+(defn topic
+  "topic0 of an EVM event signature, derived via Keccak-256."
+  [signature]
+  (hex (keccak-str signature)))
+
+(defn- bytes32-word [h]
+  (when (string? h)
+    (let [clean (str/lower (strip0x h))]
+      (when (and (= 64 (count clean))
+                 (re-matches #"[0-9a-f]{64}" clean))
+        (kc/hex->bytes clean)))))
+
+(defn- address-word [a]
+  (when (string? a)
+    (let [clean (str/lower (strip0x a))]
+      (when (and (= 40 (count clean))
+                 (re-matches #"[0-9a-f]{40}" clean))
+        (vec (concat (repeat 12 0) (kc/hex->bytes clean)))))))
+
+(defn- nonzero-bytes? [bs]
+  (and (some? bs) (some pos? bs)))
+
+(defn- nat-i53? [n]
+  (and (integer? n) (<= 0 n) (<= n max-safe-i53)))
+
+(defn- uint-word
+  "Non-negative integer (0..i53-max) as a 32-byte big-endian word using pure
+  integer quot/mod so JVM and ClojureScript produce identical bytes."
+  [n]
+  (when (nat-i53? n)
+    (loop [v n
+           i 0
+           low []]
+      (if (= i 8)
+        (vec (concat (repeat 24 0) (reverse low)))
+        (recur (quot v 256) (inc i) (conj low (mod v 256)))))))
+
+(defn- word->int
+  "Decode a 32-byte hex word to an integer in 0..i53-max, or nil otherwise."
+  [w]
+  (when (string? w)
+    (let [clean (strip0x w)]
+      (when (and (= 64 (count clean))
+                 (re-matches #"0{50}[0-9a-fA-F]{14}" clean))
+        (let [n #?(:clj (Long/parseLong (subs clean 50) 16)
+                   :cljs (js/parseInt (subs clean 50) 16))]
+          (when (<= n max-safe-i53) n))))))
+
+(defn- topic->address [t]
+  (when (string? t)
+    (let [clean (str/lower (strip0x t))]
+      (when (and (= 64 (count clean))
+                 (re-matches #"0{24}[0-9a-f]{40}" clean))
+        (str "0x" (subs clean 24))))))
+
+(defn- norm-bytes32 [h]
+  (when (bytes32-word h)
+    (str "0x" (str/lower (strip0x h)))))
+
+(defn- norm-address [a]
+  (when (address-word a)
+    (str "0x" (str/lower (strip0x a)))))
+
+(defn- parse-port [port-str]
+  (when (and (string? port-str) (re-matches #"[0-9]+" port-str))
+    #?(:clj (Long/parseLong port-str)
+       :cljs (js/parseInt port-str 10))))
+
+(defn- loopback-rpc-check [rpc-url]
+  (if-not (string? rpc-url)
+    :rpc-not-loopback
+    (let [m (re-matches #"^http://(127\.0\.0\.1|localhost|\[\:\:1\])(?::([0-9]+))?(?:/.*)?$"
+                        (str/lower rpc-url))]
+      (if-not m
+        :rpc-not-loopback
+        (let [port (parse-port (nth m 2 nil))]
+          (when (= port reserved-yataverse-port)
+            :reserved-port-forbidden))))))
+
+;; ── safety profile & authority boundary ─────────────────────────────────────
+
+(defn validate-profile
+  "Validate a MonItoAnchor EVM compatibility profile fail-closed.
+  Returns `{:ok true :profile profile}` or `{:ok false :refused reason}`."
+  [profile]
+  (let [p (merge default-profile profile)
+        rpc-err (loopback-rpc-check (:rpc-url p))]
+    (cond
+      (not= false (:holochain-dependency p)) {:ok false :refused :holochain-dependency-forbidden}
+      (not= false (:authority-from-cid-allowed p)) {:ok false :refused :authority-from-cid-forbidden}
+      (not= false (:real-money-enabled p)) {:ok false :refused :real-money-forbidden}
+      (not= false (:mainnet-allowed p)) {:ok false :refused :mainnet-forbidden}
+      (not= allowed-chain-id (:chain-id p)) {:ok false :refused :chain-id-forbidden}
+      rpc-err {:ok false :refused rpc-err}
+      :else {:ok true :profile p})))
+
+(defn authorize-from-cid
+  "Data != Authority: a CID or digest alone can never grant authority."
+  [cid]
+  {:authorized false
+   :authority-from-cid-allowed false
+   :refused :authority-from-cid-forbidden
+   :cid cid})
+
+;; ── opHash derivation (matches MonItoAnchorAdapter.sol and cast) ────────────
+
+(defn compute-op-hash
+  "Compute canonical EIP-style keccak256 opHash binding chainId, contract,
+  monDigest, author, entryDigest, stateRoot, and sequence."
+  [{:keys [chain-id contract mon-digest author entry-digest state-root sequence]}]
+  (let [cid-w (uint-word chain-id)
+        contract-w (address-word contract)
+        mon-w (bytes32-word mon-digest)
+        author-w (address-word author)
+        entry-w (bytes32-word entry-digest)
+        root-w (bytes32-word state-root)
+        seq-w (uint-word sequence)]
+    (when-not (and cid-w contract-w mon-w author-w entry-w root-w seq-w)
+      (throw (ex-info "torihiki.evm.anchor: invalid opHash input"
+                      {:chain-id chain-id :contract contract :sequence sequence})))
+    (hex (keccak (concat (keccak-str op-hash-type)
+                         cid-w
+                         contract-w
+                         mon-w
+                         author-w
+                         entry-w
+                         root-w
+                         seq-w)))))
+
+;; ── pure adapter state machine ──────────────────────────────────────────────
+
+(defn new-adapter
+  "Construct a new in-memory Kotoba + Awai L1 <-> EVM anchor adapter state.
+  Throws if the supplied profile violates fail-closed safety bounds."
+  ([] (new-adapter default-profile))
+  ([profile]
+   (let [v (validate-profile profile)]
+     (when-not (:ok v)
+       (throw (ex-info "torihiki.evm.anchor: invalid adapter profile" v)))
+     {:profile (:profile v)
+      :mons {}
+      :receipts {}
+      :mon-count 0
+      :receipt-count 0})))
+
+(defn get-mon [adapter mon-digest]
+  (when-let [k (norm-bytes32 mon-digest)]
+    (get-in adapter [:mons k])))
+
+(defn get-receipt [adapter op-hash]
+  (when-let [k (norm-bytes32 op-hash)]
+    (get-in adapter [:receipts k])))
+
+(defn anchor-mon
+  "Anchor an immutable monDigest once. Rejects zero/malformed digests, bad
+  authors, and duplicate re-anchors."
+  [adapter {:keys [mon-digest author block-height] :or {block-height 0}}]
+  (let [pv (validate-profile (:profile adapter))
+        mon-b (bytes32-word mon-digest)
+        auth-b (address-word author)
+        mon-k (norm-bytes32 mon-digest)
+        auth-k (norm-address author)]
+    (cond
+      (not (:ok pv)) {:adapter adapter :anchored false :refused (:refused pv)}
+      (not (nonzero-bytes? mon-b)) {:adapter adapter :anchored false :refused :bad-mon-digest}
+      (not (nonzero-bytes? auth-b)) {:adapter adapter :anchored false :refused :bad-author}
+      (not (nat-i53? block-height)) {:adapter adapter :anchored false :refused :bad-block-height}
+      (contains? (:mons adapter) mon-k) {:adapter adapter :anchored false :refused :mon-already-anchored}
+      :else
+      (let [rec {:mon-digest mon-k
+                 :author auth-k
+                 :anchored-at-block block-height}]
+        {:adapter (-> adapter
+                      (assoc-in [:mons mon-k] rec)
+                      (update :mon-count inc))
+         :anchored true
+         :mon rec
+         :refused nil}))))
+
+(defn record-receipt
+  "Record an Ito receipt against an anchored monDigest with opHash idempotency.
+  Exact replays return `{:applied false :replay true}` without mutating status
+  or counts; conflicting payloads reusing `op-hash` return `:op-hash-conflict`."
+  [adapter {:keys [mon-digest op-hash author entry-digest state-root status block-height]
+            :or {status :pending block-height 0}}]
+  (let [pv (validate-profile (:profile adapter))
+        mon-b (bytes32-word mon-digest)
+        op-b (bytes32-word op-hash)
+        entry-b (bytes32-word entry-digest)
+        root-b (bytes32-word state-root)
+        auth-b (address-word author)
+        mon-k (norm-bytes32 mon-digest)
+        op-k (norm-bytes32 op-hash)
+        entry-k (norm-bytes32 entry-digest)
+        root-k (norm-bytes32 state-root)
+        auth-k (norm-address author)]
+    (cond
+      (not (:ok pv)) {:adapter adapter :applied false :replay false :refused (:refused pv)}
+      (not (and (nonzero-bytes? mon-b) (nonzero-bytes? op-b) (nonzero-bytes? entry-b) (nonzero-bytes? root-b)))
+      {:adapter adapter :applied false :replay false :refused :bad-digest}
+      (not (nonzero-bytes? auth-b)) {:adapter adapter :applied false :replay false :refused :bad-author}
+      (not (contains? valid-statuses status)) {:adapter adapter :applied false :replay false :refused :bad-status}
+      (not (nat-i53? block-height)) {:adapter adapter :applied false :replay false :refused :bad-block-height}
+      (not (contains? (:mons adapter) mon-k)) {:adapter adapter :applied false :replay false :refused :mon-not-anchored}
+      :else
+      (if-let [existing (get-in adapter [:receipts op-k])]
+        (if (and (= (:mon-digest existing) mon-k)
+                 (= (:author existing) auth-k)
+                 (= (:entry-digest existing) entry-k)
+                 (= (:state-root existing) root-k))
+          {:adapter adapter
+           :applied false
+           :replay true
+           :status (:status existing)
+           :receipt existing
+           :refused nil}
+          {:adapter adapter
+           :applied false
+           :replay false
+           :refused :op-hash-conflict})
+        (let [rec {:mon-digest mon-k
+                   :op-hash op-k
+                   :author auth-k
+                   :entry-digest entry-k
+                   :state-root root-k
+                   :status status
+                   :chain-id (get-in adapter [:profile :chain-id])
+                   :block-height block-height
+                   :holochain-dependency false
+                   :authority-from-cid-allowed false
+                   :real-money-enabled false
+                   :mainnet-allowed false}]
+          {:adapter (-> adapter
+                        (assoc-in [:receipts op-k] rec)
+                        (update :receipt-count inc))
+           :applied true
+           :replay false
+           :status status
+           :receipt rec
+           :refused nil})))))
+
+(defn update-status
+  "Advance a receipt from `:pending` to `:rejected`, `:reverted`, or `:finalized`.
+  Repeating the current status is idempotent; exiting a terminal status is refused."
+  [adapter op-hash next-status]
+  (let [pv (validate-profile (:profile adapter))
+        op-k (norm-bytes32 op-hash)
+        existing (when op-k (get-in adapter [:receipts op-k]))]
+    (cond
+      (not (:ok pv)) {:adapter adapter :updated false :refused (:refused pv)}
+      (not (contains? valid-statuses next-status)) {:adapter adapter :updated false :refused :bad-status}
+      (nil? existing) {:adapter adapter :updated false :refused :receipt-not-found}
+      (= (:status existing) next-status) {:adapter adapter :updated false :status next-status :receipt existing :refused nil}
+      (contains? terminal-statuses (:status existing))
+      {:adapter adapter :updated false :status (:status existing) :refused :receipt-already-terminal}
+      :else
+      (let [updated (assoc existing :status next-status)]
+        {:adapter (assoc-in adapter [:receipts op-k] updated)
+         :updated true
+         :status next-status
+         :receipt updated
+         :refused nil}))))
+
+;; ── EVM event log decoder ───────────────────────────────────────────────────
+
+(defn- field [m k]
+  (get m k (get m (name k))))
+
+(defn log->receipt
+  "Decode an `ItoReceiptRecorded` EVM log map into a normalized receipt map.
+  Returns nil on wrong contract, wrong topic0, removed log, invalid status, or
+  out-of-domain fields."
+  [contract-address log]
+  (let [want-contract (norm-address contract-address)
+        got-contract (norm-address (field log :address))
+        removed? (true? (field log :removed))
+        topics (field log :topics)
+        t0 (when (and (sequential? topics) (seq topics)) (first topics))
+        data (strip0x (field log :data))
+        word (fn [i]
+               (when (>= (count data) (* 64 (inc i)))
+                 (subs data (* 64 i) (* 64 (inc i)))))]
+    (when (and want-contract
+               (= want-contract got-contract)
+               (not removed?)
+               (string? t0)
+               (= (str/lower t0) (topic receipt-recorded-event))
+               (>= (count topics) 4)
+               (= 256 (count data)))
+      (let [op-hash (norm-bytes32 (nth topics 1 nil))
+            mon-digest (norm-bytes32 (nth topics 2 nil))
+            author (topic->address (nth topics 3 nil))
+            entry-digest (norm-bytes32 (word 0))
+            state-root (norm-bytes32 (word 1))
+            status-code (word->int (word 2))
+            status (get code->status status-code)
+            block-height (word->int (word 3))]
+        (when (and op-hash
+                   mon-digest
+                   author
+                   entry-digest
+                   state-root
+                   (nonzero-bytes? (bytes32-word op-hash))
+                   (nonzero-bytes? (bytes32-word mon-digest))
+                   (nonzero-bytes? (address-word author))
+                   (nonzero-bytes? (bytes32-word entry-digest))
+                   (nonzero-bytes? (bytes32-word state-root))
+                   status
+                   (nat-i53? block-height))
+          {:mon-digest mon-digest
+           :op-hash op-hash
+           :author author
+           :entry-digest entry-digest
+           :state-root state-root
+           :status status
+           :block-height block-height
+           :holochain-dependency false
+           :authority-from-cid-allowed false
+           :real-money-enabled false
+           :mainnet-allowed false})))))
+
+;; ── torihiki state & BridgeSettlement projection ────────────────────────────
+
+(defn exchange->receipt-input
+  "Adapt a torihiki exchange state (`:height`) and caller-supplied `:state-root`
+  into a MonItoAnchor receipt input with its canonical `op-hash`."
+  [ex {:keys [chain-id contract mon-digest author entry-digest state-root sequence status]
+       :or {chain-id allowed-chain-id status :pending}}]
+  (let [root (norm-bytes32 state-root)
+        op-hash (compute-op-hash {:chain-id chain-id
+                                  :contract contract
+                                  :mon-digest mon-digest
+                                  :author author
+                                  :entry-digest entry-digest
+                                  :state-root root
+                                  :sequence sequence})]
+    {:mon-digest (norm-bytes32 mon-digest)
+     :op-hash op-hash
+     :author (norm-address author)
+     :entry-digest (norm-bytes32 entry-digest)
+     :state-root root
+     :status status
+     :block-height (or (:height ex) 0)}))
+
+(defn receipt->bridge-settlement
+  "Project a normalized receipt into the BridgeSettlement OSDK shape
+  (zero real-money notional, egress off, verified iff finalized)."
+  [receipt]
+  {:entity-id (str "mon-ito-anchor:" (:op-hash receipt))
+   :bridge-type "kotoba-awai-l1-evm-anchor"
+   :source-chain "awai-l1-kotoba"
+   :target-chain (str "evm-anvil-" (or (:chain-id receipt) allowed-chain-id))
+   :notional-amount 0
+   :egress-permitted false
+   :verified (= :finalized (:status receipt))
+   :governance-status (if (= :finalized (:status receipt)) "passed" "recorded")
+   :holochain-dependency false
+   :authority-from-cid-allowed false
+   :real-money-enabled false
+   :mainnet-allowed false
+   :op-hash (:op-hash receipt)
+   :mon-digest (:mon-digest receipt)
+   :state-root (:state-root receipt)
+   :status (:status receipt)})

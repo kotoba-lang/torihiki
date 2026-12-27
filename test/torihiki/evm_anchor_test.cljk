@@ -1,0 +1,188 @@
+(ns torihiki.evm-anchor-test
+  (:require [kotoba.test :refer [deftest is testing]]
+            [torihiki.clearing :as cl]
+            [torihiki.evm.anchor :as anchor]
+            [torihiki.state :as st]))
+
+(def ^:private pinned-contract "0x000000000000000000000000000000000000a4c0")
+(def ^:private mon-digest "0x1111111111111111111111111111111111111111111111111111111111111111")
+(def ^:private author "0x2222222222222222222222222222222222222222")
+(def ^:private entry-digest "0x3333333333333333333333333333333333333333333333333333333333333333")
+(def ^:private alt-entry-digest "0x5555555555555555555555555555555555555555555555555555555555555555")
+(def ^:private state-root-vec "0x4444444444444444444444444444444444444444444444444444444444444444")
+(def ^:private zero-word "0x0000000000000000000000000000000000000000000000000000000000000000")
+(def ^:private zero-addr "0x0000000000000000000000000000000000000000")
+(def ^:private pinned-op-hash "0x38ab951521d79acb9c07069bc628865c53f9c57c80dd5e3ad478c8c68d1ec9cf")
+
+(defn- pad-u64-hex [n]
+  (let [h #?(:clj (Long/toHexString n) :cljs (.toString n 16))]
+    (str (apply str (repeat (- 64 (count h)) "0")) h)))
+
+(defn- addr-topic [a]
+  (str "0x" (apply str (repeat 24 "0")) (subs a 2)))
+
+(deftest pinned-vectors-and-topics-match-solidity-and-cast
+  (is (= pinned-op-hash
+         (anchor/compute-op-hash {:chain-id 31337
+                                  :contract pinned-contract
+                                  :mon-digest mon-digest
+                                  :author author
+                                  :entry-digest entry-digest
+                                  :state-root state-root-vec
+                                  :sequence 1})))
+  (is (= "0x8ba36fa1c1e383cc4301ee1abe0952b7304fc442312a422a14ff823d6083798c"
+         (anchor/topic anchor/mon-anchored-event)))
+  (is (= "0x6cce08365bde599305de40ffb44d89cd568c88ba27ae05027b1db770a69e2c4a"
+         (anchor/topic anchor/receipt-recorded-event)))
+  (is (= "0xa3d590bce03b0d970634d86d2ab6291a555504a11a98ad9d0922f3b508e475d9"
+         (anchor/topic anchor/receipt-replay-ignored-event)))
+  (is (= "0x7f6f62cdf512e8dba4f3bdc8d607063fc6cb4d708ce67762cd37bc6fc2321657"
+         (anchor/topic anchor/receipt-status-updated-event))))
+
+(deftest profile-and-cid-authority-fail-closed
+  (is (:ok (anchor/validate-profile anchor/default-profile)))
+  (is (= :holochain-dependency-forbidden
+         (:refused (anchor/validate-profile {:holochain-dependency true}))))
+  (is (= :authority-from-cid-forbidden
+         (:refused (anchor/validate-profile {:authority-from-cid-allowed true}))))
+  (is (= :real-money-forbidden
+         (:refused (anchor/validate-profile {:real-money-enabled true}))))
+  (is (= :mainnet-forbidden
+         (:refused (anchor/validate-profile {:mainnet-allowed true}))))
+  (doseq [bad-chain [1 8453 42161 261030]]
+    (is (= :chain-id-forbidden
+           (:refused (anchor/validate-profile {:chain-id bad-chain})))))
+  (is (= :rpc-not-loopback
+         (:refused (anchor/validate-profile {:rpc-url "https://mainnet.example/rpc"}))))
+  (is (= :reserved-port-forbidden
+         (:refused (anchor/validate-profile {:rpc-url "http://127.0.0.1:8788"}))))
+  (let [res (anchor/authorize-from-cid mon-digest)]
+    (is (false? (:authorized res)))
+    (is (false? (:authority-from-cid-allowed res)))
+    (is (= :authority-from-cid-forbidden (:refused res)))))
+
+(deftest mon-anchoring-is-write-once
+  (let [a0 (anchor/new-adapter)]
+    (is (= :bad-mon-digest (:refused (anchor/anchor-mon a0 {:mon-digest zero-word :author author}))))
+    (is (= :bad-author (:refused (anchor/anchor-mon a0 {:mon-digest mon-digest :author zero-addr}))))
+    (let [r1 (anchor/anchor-mon a0 {:mon-digest mon-digest :author author :block-height 7})]
+      (is (:anchored r1))
+      (is (= 1 (:mon-count (:adapter r1))))
+      (is (= :mon-already-anchored
+             (:refused (anchor/anchor-mon (:adapter r1) {:mon-digest mon-digest :author author})))))))
+
+(deftest receipt-idempotency-conflict-and-terminal-statuses
+  (let [a1 (:adapter (anchor/anchor-mon (anchor/new-adapter)
+                                        {:mon-digest mon-digest :author author :block-height 1}))
+        base {:mon-digest mon-digest
+              :op-hash pinned-op-hash
+              :author author
+              :entry-digest entry-digest
+              :state-root state-root-vec
+              :status :pending
+              :block-height 2}]
+    (is (= :mon-not-anchored
+           (:refused (anchor/record-receipt (anchor/new-adapter) base))))
+    (let [r1 (anchor/record-receipt a1 base)
+          a2 (:adapter r1)]
+      (is (:applied r1))
+      (is (not (:replay r1)))
+      (is (= :pending (:status r1)))
+      (is (= 1 (:receipt-count a2)))
+      ;; Finalize, then verify replay preserves status and does not bump count
+      (let [u1 (anchor/update-status a2 pinned-op-hash :finalized)
+            a3 (:adapter u1)]
+        (is (:updated u1))
+        (is (= :finalized (:status u1)))
+        (let [u-same (anchor/update-status a3 pinned-op-hash :finalized)]
+          (is (not (:updated u-same)))
+          (is (nil? (:refused u-same))))
+        (is (= :receipt-already-terminal
+               (:refused (anchor/update-status a3 pinned-op-hash :pending))))
+        (let [rep (anchor/record-receipt a3 base)]
+          (is (not (:applied rep)))
+          (is (:replay rep))
+          (is (= :finalized (:status rep)))
+          (is (= 1 (:receipt-count (:adapter rep)))))
+        (is (= :op-hash-conflict
+               (:refused (anchor/record-receipt a3 (assoc base :entry-digest alt-entry-digest)))))))
+    (testing "rejected and reverted are also terminal"
+      (doseq [[idx st] [[2 :rejected] [3 :reverted]]]
+        (let [op (anchor/compute-op-hash {:chain-id 31337
+                                          :contract pinned-contract
+                                          :mon-digest mon-digest
+                                          :author author
+                                          :entry-digest entry-digest
+                                          :state-root state-root-vec
+                                          :sequence idx})
+              r1 (anchor/record-receipt a1 (assoc base :op-hash op))
+              u1 (anchor/update-status (:adapter r1) op st)]
+          (is (:updated u1))
+          (is (= :receipt-already-terminal
+                 (:refused (anchor/update-status (:adapter u1) op :finalized)))))))))
+
+(deftest log-decoder-validates-event-fields
+  (let [good-log {:address pinned-contract
+                  :removed false
+                  :topics [(anchor/topic anchor/receipt-recorded-event)
+                           pinned-op-hash
+                           mon-digest
+                           (addr-topic author)]
+                  :data (str "0x"
+                             (subs entry-digest 2)
+                             (subs state-root-vec 2)
+                             (pad-u64-hex 3)
+                             (pad-u64-hex 42))}
+        decoded (anchor/log->receipt pinned-contract good-log)]
+    (is (= :finalized (:status decoded)))
+    (is (= 42 (:block-height decoded)))
+    (is (= pinned-op-hash (:op-hash decoded)))
+    (is (= author (:author decoded)))
+    (is (false? (:holochain-dependency decoded)))
+    (is (false? (:real-money-enabled decoded)))
+    (is (nil? (anchor/log->receipt zero-addr good-log)))
+    (is (nil? (anchor/log->receipt pinned-contract (assoc good-log :removed true))))
+    (is (nil? (anchor/log->receipt pinned-contract (assoc good-log :topics [zero-word pinned-op-hash mon-digest (addr-topic author)]))))
+    (is (nil? (anchor/log->receipt pinned-contract
+                                   (assoc good-log :data (str "0x"
+                                                              (subs entry-digest 2)
+                                                              (subs state-root-vec 2)
+                                                              (pad-u64-hex 4)
+                                                              (pad-u64-hex 42))))))
+    (is (nil? (anchor/log->receipt pinned-contract
+                                   (assoc good-log :data (str "0x"
+                                                              (subs entry-digest 2)
+                                                              (subs state-root-vec 2)
+                                                              (pad-u64-hex 3)
+                                                              "1" (subs (pad-u64-hex 42) 1))))))))
+
+(deftest exchange-state-root-projects-into-bridge-settlement
+  (let [mkt (assoc (cl/market {:id 1 :max-leverage 20 :tick 1 :lot 1})
+                   :taker-fee-rate 0 :maker-fee-rate 0)
+        ex (-> (st/new-exchange {:market mkt :book-opts {:n-levels 64 :cap 1024 :ev-cap 1024}})
+               (st/apply-tx {:tx :oracle :market 1 :price 500})
+               (st/apply-tx {:tx :deposit :account 700 :amount 10000}))
+        root-hex (str "0x" (st/state-root ex))
+        inp (anchor/exchange->receipt-input ex {:contract pinned-contract
+                                                :mon-digest mon-digest
+                                                :author author
+                                                :entry-digest entry-digest
+                                                :state-root root-hex
+                                                :sequence 1
+                                                :status :pending})
+        a1 (:adapter (anchor/anchor-mon (anchor/new-adapter) {:mon-digest mon-digest :author author}))
+        r1 (anchor/record-receipt a1 inp)
+        u1 (anchor/update-status (:adapter r1) (:op-hash inp) :finalized)
+        bs (anchor/receipt->bridge-settlement (:receipt u1))]
+    (is (:applied r1))
+    (is (:updated u1))
+    (is (= 0 (:notional-amount bs)))
+    (is (false? (:egress-permitted bs)))
+    (is (true? (:verified bs)))
+    (is (= "kotoba-awai-l1-evm-anchor" (:bridge-type bs)))
+    (is (= "awai-l1-kotoba" (:source-chain bs)))
+    (is (= "evm-anvil-31337" (:target-chain bs)))
+    (is (false? (:holochain-dependency bs)))
+    (is (false? (:authority-from-cid-allowed bs)))
+    (is (false? (:real-money-enabled bs)))
+    (is (false? (:mainnet-allowed bs)))))
